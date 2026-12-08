@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Installs Friction on a Mac that doesn't build it: downloads the newest Friction release from
+# GitHub with gh, takes the copy without the iCloud store, and puts it in /Applications.
+# Pass a release tag to install that one instead. Pass --force as the last argument to install
+# during a block. bin/release attaches this script to each release as install-friction.sh.
+set -euo pipefail
+repo="benbuckman/mac-friction-app"
+force=""
+tag=""
+for arg in "$@"; do
+  if [ "$arg" = "--force" ]; then force=yes; else tag="$arg"; fi
+done
+
+# Installing restarts Friction. Inside a block or the hour before it, Friction logs that as a
+# quit during a block, so refuse then.
+if [ -z "$force" ]; then
+  near="$(osascript -l JavaScript -e '
+ObjC.import("Foundation");
+function run() {
+  const path = $("~/Library/Application Support/Friction/blocks.json").stringByExpandingTildeInPath;
+  const text = $.NSString.stringWithContentsOfFileEncodingError(path, $.NSUTF8StringEncoding, null);
+  if (text.isNil()) return "";
+  const now = Date.now();
+  for (const b of JSON.parse(text.js)) {
+    if (b.ended) continue;
+    const start = Date.parse(b.start);
+    let end = Date.parse(b.end);
+    if (b.snoozedUntil) end = Math.max(end, Date.parse(b.snoozedUntil) + (end - start));
+    if (start - now <= 3600000 && now < end) return b.title;
+  }
+  return "";
+}' 2>/dev/null || true)"
+  if [ -n "$near" ]; then
+    echo "Not installing: \"$near\" is within its hour or running. Try after it ends, or pass --force." >&2
+    exit 1
+  fi
+fi
+
+if [ -z "$tag" ]; then
+  tag="$(gh release list --repo "$repo" --limit 50 --json tagName \
+    --jq '[.[] | select(.tagName | startswith("friction-"))][0].tagName')"
+fi
+if [ -z "$tag" ] || [ "$tag" = "null" ]; then echo "No Friction release found in $repo." >&2; exit 1; fi
+
+work="$(mktemp -d)"
+# The copy without the iCloud store, picked from the release's own list of files.
+asset="$(gh release view "$tag" --repo "$repo" --json assets \
+  --jq '[.assets[].name | select(endswith("-no-icloud.zip"))][0] // ""')"
+if [ -z "$asset" ]; then echo "Release $tag has no copy of Friction without iCloud." >&2; exit 1; fi
+gh release download "$tag" --repo "$repo" --pattern "$asset" --dir "$work"
+ditto -x -k "$work/$asset" "$work/unpacked"
+app="$work/unpacked/Friction.app"
+
+# Only install a copy signed by Friction's developer team.
+codesign --verify --strict "$app"
+if ! codesign -dv "$app" 2>&1 | grep -q "TeamIdentifier=VU86L262UD"; then
+  echo "This copy isn't signed by team VU86L262UD. Not installing." >&2; exit 1
+fi
+
+# Put the new copy in place first, then quit the running one, so a restart finds the new copy.
+staging="/Applications/.Friction-installing.app"
+rm -rf "$staging" /Applications/.Friction-old.app
+ditto "$app" "$staging"
+if [ -d /Applications/Friction.app ]; then mv /Applications/Friction.app /Applications/.Friction-old.app; fi
+mv "$staging" /Applications/Friction.app
+rm -rf /Applications/.Friction-old.app
+echo "Installed $tag in /Applications/Friction.app"
+
+# Gatekeeper checks only copies flagged as downloaded. This script doesn't remove the flag.
+if xattr -p com.apple.quarantine /Applications/Friction.app >/dev/null 2>&1; then
+  echo "macOS flagged this copy as downloaded. If it won't open, choose Open Anyway under System Settings > Privacy & Security."
+fi
+
+osascript -e 'if application id "net.benbuckman.friction" is running then tell application id "net.benbuckman.friction" to quit' 2>/dev/null || true
+if launchctl print "gui/$(id -u)/net.benbuckman.friction.agent" >/dev/null 2>&1; then
+  echo "Keep Friction running is on, so macOS restarts the new copy within about 5 seconds."
+else
+  sleep 1
+  open /Applications/Friction.app
+fi

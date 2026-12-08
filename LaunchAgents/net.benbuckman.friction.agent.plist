@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Friction's relaunch agent. The app registers it with SMAppService from Settings → General,
+  "Keep Friction running". launchd then starts Friction at login and restarts it whenever it
+  exits. It appears in System Settings → General → Login Items & Extensions, where it can be
+  turned off. The build copies this file into Friction.app/Contents/Library/LaunchAgents/.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>net.benbuckman.friction.agent</string>
+	<key>BundleProgram</key>
+	<string>Contents/MacOS/Friction</string>
+	<key>AssociatedBundleIdentifiers</key>
+	<array>
+		<string>net.benbuckman.friction</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>ThrottleInterval</key>
+	<integer>5</integer>
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+</dict>
+</plist>

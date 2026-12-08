@@ -1,0 +1,35 @@
+# Runs Friction's unit tests on every push and pull request.
+#
+# The runner has no signing certificate, so the app is signed ad hoc, without the iCloud
+# entitlement, which needs a provisioning profile. The tests cover the app's rules. They don't
+# dim a screen, read a calendar, or touch iCloud.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Run the tests
+        run: bin/test --ci
+
+      - name: Keep the build log if the tests fail
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: build/test.log

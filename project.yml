@@ -1,0 +1,64 @@
+# Friction, the Mac app that dims the screen during scheduled blocks. See README.md.
+# Generate the Xcode project with `xcodegen generate` in this folder. The project is not committed.
+name: Friction
+options:
+  bundleIdPrefix: net.benbuckman
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    DEVELOPMENT_TEAM: VU86L262UD
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Friction:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+      # The relaunch agent, copied into Friction.app/Contents/Library/LaunchAgents, where
+      # SMAppService looks for it.
+      - path: LaunchAgents/net.benbuckman.friction.agent.plist
+        buildPhase:
+          copyFiles:
+            destination: wrapper
+            subpath: Contents/Library/LaunchAgents
+    # XcodeGen writes this file from the properties below, so edit them here, not the file.
+    entitlements:
+      path: Friction.entitlements
+      properties:
+        # The hardened runtime blocks calendar access unless the app declares it.
+        com.apple.security.personal-information.calendars: true
+        # The iCloud key-value store that Friction's copies on several Macs share, for one
+        # escape budget. See "The shared store" in DESIGN.md.
+        com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)net.benbuckman.shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.benbuckman.friction
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Friction
+        # A menu-bar app: no Dock icon and no main window.
+        INFOPLIST_KEY_LSUIElement: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        ENABLE_HARDENED_RUNTIME: YES
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Friction reads your calendar to find the blocks you've marked, such as events whose titles start with 🛑, so it can dim the screen during them. It doesn't change your calendar."
+  FrictionTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests]
+    dependencies:
+      - target: Friction
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Friction.app/Contents/MacOS/Friction
+        BUNDLE_LOADER: $(TEST_HOST)
+schemes:
+  Friction:
+    build:
+      targets:
+        Friction: all
+    test:
+      targets: [FrictionTests]

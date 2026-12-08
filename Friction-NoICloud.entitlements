@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Entitlements for the second copy that bin/release makes: calendar access only, without the
+  iCloud key-value store. It's for a Mac where iCloud key-value syncing is turned off, such as
+  a managed one. Without the store the app needs no provisioning profile, so it runs on a Mac
+  that isn't registered in the developer account. XcodeGen doesn't write this file.
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.personal-information.calendars</key>
+	<true/>
+</dict>
+</plist>

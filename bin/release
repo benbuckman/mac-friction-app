@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Publishes a build of Friction as a release in its GitHub repo. Each release has two copies:
+# one that leaves out the iCloud key-value store (see Friction-NoICloud.entitlements) and keeps
+# its own escape budget, for a Mac where that syncing is turned off, and one as built, with the
+# store. It also carries install-friction.sh, for a Mac's first install. After that, each Mac
+# updates from Settings → General → Update.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+repo="benbuckman/mac-friction-app"
+
+# The release points at a commit, so the source must be committed and on GitHub.
+if [ -n "$(git status --porcelain -- .)" ]; then
+  echo "friction/ has uncommitted changes. Commit and push first." >&2; exit 1
+fi
+sha="$(git rev-parse HEAD)"
+git fetch -q origin
+if ! git merge-base --is-ancestor "$sha" origin/main; then
+  echo "This commit isn't on origin/main yet. Push first." >&2; exit 1
+fi
+
+build="$(date -u +%Y%m%d.%H%M)"
+xcodegen generate >/dev/null
+xcodebuild -project Friction.xcodeproj -scheme Friction -configuration Release \
+  -derivedDataPath build -allowProvisioningUpdates CURRENT_PROJECT_VERSION="$build" build \
+  | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
+
+# Sign a copy again with only the calendar entitlement and no provisioning profile.
+work="$(mktemp -d)"
+app="$work/Friction.app"
+ditto "build/Build/Products/Release/Friction.app" "$app"
+rm -f "$app/Contents/embedded.provisionprofile"
+identity="$(security find-identity -v -p codesigning | awk -F'"' '/Apple Development/ {print $2; exit}')"
+codesign --force --options runtime --timestamp=none \
+  --entitlements Friction-NoICloud.entitlements --sign "$identity" "$app"
+codesign --verify --strict "$app"
+
+entitlements="$(codesign -d --entitlements - --xml "$app" 2>/dev/null | plutil -p -)"
+if ! echo "$entitlements" | grep -q "personal-information.calendars"; then
+  echo "The copy is missing its calendar entitlement." >&2; exit 1
+fi
+if echo "$entitlements" | grep -q -E "ubiquity|application-identifier|team-identifier|get-task-allow"; then
+  echo "The copy has an entitlement that needs a provisioning profile:" >&2
+  echo "$entitlements" >&2; exit 1
+fi
+
+zip="$work/Friction-$build-no-icloud.zip"
+ditto -c -k --keepParent "$app" "$zip"
+
+# The copy as built, with the iCloud store, for Macs registered in the developer account. Each
+# Mac's Update button takes the copy that matches the one it runs.
+shared="build/Build/Products/Release/Friction.app"
+if ! codesign -d --entitlements - --xml "$shared" 2>/dev/null | plutil -p - | grep -q ubiquity-kvstore; then
+  echo "The built copy is missing its iCloud entitlement." >&2; exit 1
+fi
+shared_zip="$work/Friction-$build-with-icloud.zip"
+ditto -c -k --keepParent "$shared" "$shared_zip"
+cp bin/install-from-release "$work/install-friction.sh"
+
+gh release create "friction-$build" "$zip" "$shared_zip" "$work/install-friction.sh" \
+  --repo "$repo" --target "$sha" --title "Friction build $build" \
+  --notes "Friction build $build, from commit ${sha:0:7}. Signed for development, not notarized. Two copies: no-icloud, which runs on any Mac, and with-icloud, for Macs registered in the developer account. First install: install-friction.sh. After that: the Update button in Friction's Settings."
+echo "Released friction-$build"

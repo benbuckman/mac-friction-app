@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Builds Friction for release and installs it in /Applications, replacing any copy there, then
+# opens it. The relaunch agent ("Keep Friction running" in Settings) works only for this copy.
+# Run from anywhere: the script changes into friction/ itself.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+# Installing restarts Friction. Inside a block or the hour before it, Friction logs that restart
+# as a quit during a block, so refuse then. Pass --force to install anyway.
+if [ "${1:-}" != "--force" ]; then
+  if ! /usr/bin/python3 - <<'PYEOF'
+import json, os, sys
+from datetime import datetime, timezone
+path = os.path.expanduser("~/Library/Application Support/Friction/blocks.json")
+try:
+    blocks = json.load(open(path))
+except (OSError, ValueError):
+    sys.exit(0)
+now = datetime.now(timezone.utc)
+def t(s): return datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+for b in blocks:
+    if b.get("ended"):
+        continue
+    start, end = t(b["start"]), t(b["end"])
+    if b.get("snoozedUntil"):
+        end = max(end, t(b["snoozedUntil"]) + (end - start))
+    if (start - now).total_seconds() <= 3600 and now < end:
+        local = end.astimezone().strftime("%H:%M")
+        print(f"Not installing: \"{b['title']}\" is within its hour or running. Try after {local}, or pass --force.")
+        sys.exit(1)
+PYEOF
+  then exit 1; fi
+fi
+
+xcodegen generate >/dev/null
+xcodebuild -project Friction.xcodeproj -scheme Friction -configuration Release \
+  -derivedDataPath build -allowProvisioningUpdates CURRENT_PROJECT_VERSION="$(date -u +%Y%m%d.%H%M)" build \
+  | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
+
+built="build/Build/Products/Release/Friction.app"
+codesign --verify --deep --strict "$built"
+if ! codesign -d --entitlements - "$built" 2>&1 | grep -q personal-information.calendars; then
+  echo "The build is missing its calendar entitlement. Not installing." >&2
+  exit 1
+fi
+
+# Put the new copy in place first, then quit the running one. With Keep Friction running on,
+# launchd restarts Friction within seconds, so the new copy must already be there. The swap is
+# two renames, so /Applications never holds a half-copied app.
+staging="/Applications/.Friction-installing.app"
+rm -rf "$staging" /Applications/.Friction-old.app
+ditto "$built" "$staging"
+if [ -d /Applications/Friction.app ]; then mv /Applications/Friction.app /Applications/.Friction-old.app; fi
+mv "$staging" /Applications/Friction.app
+rm -rf /Applications/.Friction-old.app
+echo "Installed /Applications/Friction.app"
+
+if launchctl print "gui/$(id -u)/net.benbuckman.friction.agent" >/dev/null 2>&1; then
+  # The agent is on: quit normally, and launchd starts the new copy.
+  osascript -e 'if application id "net.benbuckman.friction" is running then tell application id "net.benbuckman.friction" to quit' 2>/dev/null || true
+  echo "Keep Friction running is on, so macOS restarts the new copy within about 5 seconds."
+else
+  osascript -e 'if application id "net.benbuckman.friction" is running then tell application id "net.benbuckman.friction" to quit' 2>/dev/null || true
+  sleep 1
+  open /Applications/Friction.app
+fi

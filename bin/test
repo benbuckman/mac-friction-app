@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Runs Friction's unit tests. With --ci, signs the app ad hoc and without the iCloud
+# entitlement, for a machine that has no signing certificate.
+#
+# On a developer's Mac, a test run signs the Debug build with Xcode's testing entitlements,
+# which leave out calendar access. Build again before running that copy, or use bin/install.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+args=(-project Friction.xcodeproj -scheme Friction -destination "platform=macOS" -derivedDataPath build)
+if [ "${1:-}" = "--ci" ]; then
+  # TEST_RUNNER_ variables reach the tests with the prefix removed.
+  export TEST_RUNNER_FRICTION_CI=1
+  args+=(CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=
+         CODE_SIGN_ENTITLEMENTS=Friction-NoICloud.entitlements ENABLE_HARDENED_RUNTIME=NO)
+else
+  args+=(-allowProvisioningUpdates)
+fi
+
+if [ ! -d Friction.xcodeproj ]; then xcodegen generate >/dev/null; fi
+mkdir -p build
+if xcodebuild test "${args[@]}" > build/test.log 2>&1; then
+  grep -E "Executed [0-9]+ tests" build/test.log | tail -1
+  echo "Tests passed."
+else
+  grep -E "error:|failed" build/test.log | head -40 || true
+  tail -n 15 build/test.log
+  echo "Tests failed. The full log is build/test.log." >&2
+  exit 1
+fi
