@@ -105,6 +105,7 @@ private struct MenuContent: View {
         if let build = updater.availableBuild {
             Text("Update available: build \(build). See Settings")
         }
+        Button("About Friction") { AboutPanel.show() }
         Button("Settings…") {
             // A menu-bar app isn't frontmost, so bring it forward or the window opens behind others.
             NSApp.activate(ignoringOtherApps: true)

@@ -62,6 +62,8 @@ The overlays are marked so that screenshots and screen shares leave them out, an
 
 You can also dim by hand from the menu, for 15 minutes to 2 hours.
 
+**About Friction**, in the menu, shows the version and the build. A release is named after its build, so that says which release a copy is.
+
 ## Requirements
 
 - macOS 14 or later, on Apple silicon.
