@@ -11,6 +11,7 @@ Run from the repo root.
 | `xcodegen generate` | Generates `Friction.xcodeproj` from `project.yml`. The project isn't committed. |
 | `bin/test` | Runs the unit tests. `bin/test --ci` signs ad hoc, as CI does. |
 | `bin/install` | Builds a release copy and installs it in `/Applications`. Refuses during a block or the hour before it, unless given `--force`. |
+| `swift bin/make-icon.swift` | Draws the app icon at every size into `Sources/Assets.xcassets`. Only needed when the design changes. |
 | `bin/release` | Publishes a GitHub release with both copies, with and without iCloud. Commit and push first. |
 
 ## Conventions
