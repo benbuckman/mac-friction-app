@@ -3,6 +3,7 @@ import AppKit
 /// The About window: the standard macOS panel, with Friction's version and build. A release is
 /// named after its build, so the build shown here says which release this copy is.
 enum AboutPanel {
+    static let author = "Ben Buckman"
     static let repoURL = URL(string: "https://github.com/\(UpdateLogic.repo)")!
 
     static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?" }
@@ -32,9 +33,12 @@ enum AboutPanel {
         let budget = SharedStore.isAvailable
             ? "This copy shares its escape budget with your other Macs through iCloud."
             : "This copy keeps its own escape budget on this Mac."
-        let text = NSMutableAttributedString(
+        var byline = attributes
+        byline[.font] = NSFont.boldSystemFont(ofSize: NSFont.smallSystemFontSize)
+        let text = NSMutableAttributedString(string: "by \(author)\n", attributes: byline)
+        text.append(NSAttributedString(
             string: "A screen dimmer for Mac. It dims the screen during calendar blocks you've planned to spend away from it.\n\(budget)\n",
-            attributes: attributes)
+            attributes: attributes))
         var link = attributes
         link[.link] = repoURL
         text.append(NSAttributedString(string: repoURL.absoluteString.replacingOccurrences(of: "https://", with: ""), attributes: link))
