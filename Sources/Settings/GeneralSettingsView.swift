@@ -55,6 +55,14 @@ struct GeneralSettingsView: View {
                     Button("Check now") { updater.check() }
                         .disabled(isBusy)
                 }
+                if updater.availableBuild != nil, let until = engine.lockedUntil {
+                    // Say why the button is off, right where it is.
+                    Label("You can update after \(until.formatted(date: .omitted, time: .shortened)). Updates are off during a block and the hour before it.",
+                          systemImage: "lock.fill")
+                        .font(.callout)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Text("An update restarts Friction for a few seconds. That's logged as an update, not as a quit.")
                     .font(.caption).foregroundStyle(.secondary)
             }
