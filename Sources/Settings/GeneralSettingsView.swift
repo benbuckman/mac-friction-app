@@ -49,21 +49,12 @@ struct GeneralSettingsView: View {
                     if let build = updater.availableBuild {
                         Button("Update to build \(build) and restart") { updater.install(build: build) }
                             .buttonStyle(.borderedProminent)
-                            // Like other settings, not during a block or the hour before it.
-                            .disabled(engine.lockedUntil != nil)
+                            .disabled(isBusy)
                     }
                     Button("Check now") { updater.check() }
                         .disabled(isBusy)
                 }
-                if updater.availableBuild != nil, let until = engine.lockedUntil {
-                    // Say why the button is off, right where it is.
-                    Label("You can update after \(until.formatted(date: .omitted, time: .shortened)). Updates are off during a block and the hour before it.",
-                          systemImage: "lock.fill")
-                        .font(.callout)
-                        .foregroundStyle(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Text("An update restarts Friction for a few seconds. That's logged as an update, not as a quit.")
+                Text("An update restarts Friction for a few seconds. That's logged as an update, not as a quit. Updating works during a block too: the dimming comes back when Friction restarts.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

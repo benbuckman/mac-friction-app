@@ -75,8 +75,8 @@ enum UpdateLogic {
 /// Finds newer builds of Friction among the releases in its GitHub repo, and installs one on
 /// request. It asks GitHub directly, which works with no sign-in when the repo is public. While
 /// the repo is private, it falls back to GitHub's `gh` tool, if that's installed and signed in.
-/// An update's restart isn't a quit: it's logged as an update, and it's refused near a block,
-/// like any other change in Settings.
+/// An update's restart isn't a quit: it's logged as an update. Updating isn't locked near a
+/// block. If one is running, the new copy picks its dimming up again within seconds.
 @MainActor
 final class Updater: ObservableObject {
     enum State: Equatable {
@@ -182,8 +182,7 @@ final class Updater: ObservableObject {
         }
     }
 
-    /// Downloads `build`, checks it, replaces this copy with it, and restarts. Call only when
-    /// Settings aren't locked.
+    /// Downloads `build`, checks it, replaces this copy with it, and restarts.
     func install(build: String) {
         let target = Bundle.main.bundleURL
         guard target.path.hasPrefix("/Applications/") else {

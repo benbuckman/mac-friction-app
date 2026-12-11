@@ -62,7 +62,7 @@ Friction keeps its own copy of upcoming blocks, so that changing the calendar at
 
 ## Settings lock
 
-In the lock window, the Dimming and Calendar settings can't be changed, **Keep Friction running** can't be turned off, and updates can't be installed. Otherwise turning the dimming down would be the easy way out.
+In the lock window, the Dimming and Calendar settings can't be changed, and **Keep Friction running** can't be turned off. Otherwise turning the dimming down would be the easy way out.
 
 ## Keep Friction running
 
@@ -108,6 +108,7 @@ Copies of Friction on several Macs can share one escape budget through an iCloud
 - **Builds:** a build is stamped with its UTC date and time, as `yyyyMMdd.HHmm`, so a later build sorts higher.
 - **Installing:** Friction downloads the copy that matches the one it runs, with or without iCloud. It checks that the download has a valid signature, is Friction, was signed by its developer team, and is the build it asked for. Then it swaps it into `/Applications` and restarts.
 - **Not a quit:** the restart is logged as an update.
+- **Not locked:** updating works in the lock window too. Friction is gone for a few seconds, and when the new copy starts during a block, it picks the dimming up again.
 
 ## Files on disk
 
