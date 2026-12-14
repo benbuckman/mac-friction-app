@@ -245,6 +245,16 @@ final class PeerLink: ObservableObject {
         }
         connection.start(queue: .main)
         receive(id)
+        // A connection that isn't ready after 15 seconds is stuck. Give up on it, so the next
+        // round dials again.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, let link = self.links[id], !link.ready else { return }
+                self.note("connection \(link.service ?? "incoming") not ready after 15 seconds, so cancelled")
+                link.connection.cancel()
+                self.drop(id)
+            }
+        }
     }
 
     private func connectionChanged(_ id: ObjectIdentifier, _ state: NWConnection.State) {
