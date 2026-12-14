@@ -132,9 +132,9 @@ private struct OtherMacsSection: View {
             // Changing the code during a block would split the budget, so it's locked then.
             .disabled(engine.lockedUntil != nil)
 
-            Text(statusText)
+            Label(statusText, systemImage: statusIcon)
                 .font(.callout)
-                .foregroundStyle(peers.problem == nil ? Color.secondary : Color.orange)
+                .foregroundStyle(statusColor)
                 .fixedSize(horizontal: false, vertical: true)
             Text("Set the same code on each Mac. When they're on the same network, they share one escape budget, and a snooze on one snoozes whatever block is dimming on the other. The code encrypts the connection, so pick something others won't guess.")
                 .font(.caption).foregroundStyle(.secondary)
@@ -148,12 +148,26 @@ private struct OtherMacsSection: View {
         self.draft = nil
     }
 
+    private var statusIcon: String {
+        if peers.code.isEmpty { return "circle.dashed" }
+        if peers.problem != nil { return "exclamationmark.triangle.fill" }
+        return peers.connectedNames.isEmpty ? "circle" : "checkmark.circle.fill"
+    }
+
+    private var statusColor: Color {
+        if peers.problem != nil { return .orange }
+        return peers.connectedNames.isEmpty ? .secondary : .green
+    }
+
     private var statusText: String {
         if peers.code.isEmpty { return "Off. No pairing code." }
         if let problem = peers.problem { return problem }
         if !peers.connectedNames.isEmpty {
             return "Connected to \(peers.connectedNames.joined(separator: ", "))."
         }
-        return "Looking for your other Macs on this network."
+        let looking = "Not connected. Looking for your other Macs on this network."
+        guard let last = peers.peers.values.max(by: { $0.sentAt < $1.sentAt }) else { return looking }
+        let when = last.sentAt.formatted(.relative(presentation: .named))
+        return "\(looking) Last heard from \(last.name) \(when)."
     }
 }
