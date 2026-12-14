@@ -4,6 +4,8 @@ Friction is a menu-bar app that dims and blurs your Mac's screen during blocks o
 
 You plan a block by putting an event on your calendar and starting its title with a marker you choose, which can be any emoji or word. For example, with 🛑 as the marker, an event titled "🛑 Run" is a block. Friction warns you before it starts, fades the screen when it does, and gives you a small, limited budget of ways out.
 
+Inspired by [Brick](https://getbrick.com/), which does this for the iPhone.
+
 The Friction app is a personal project by Ben Buckman. It isn't affiliated with any other app of the same name, or with any other company/employer.
 
 ## Why it works this way
