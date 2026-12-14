@@ -104,9 +104,10 @@ Copies of Friction on several Macs can share one escape budget through an iCloud
 
 ## Updates
 
-- **Checking:** Friction asks GitHub for the newest release tagged `friction-<build>`, when Settings opens, a minute after launch, and every 6 hours. It asks directly, which needs no sign-in when the repo is public. While the repo is private, it uses GitHub's `gh` tool, if that's installed and signed in.
+- **The update source** is a build setting, `FRICTION_UPDATE_SOURCE`, usually set in `Local.xcconfig`, which git ignores. It's either a GitHub repo, as `owner/name`, or the https address of a manifest file, which is a small JSON file that names the newest build and its files. A copy built without it doesn't check for updates.
+- **Checking:** Friction looks for the newest release tagged `friction-<build>`, when Settings opens, a minute after launch, and every 6 hours. For a GitHub repo, it asks GitHub directly, which needs no sign-in when the repo is public. For a private repo, it uses GitHub's `gh` tool, if that's installed and signed in.
 - **Builds:** a build is stamped with its UTC date and time, as `yyyyMMdd.HHmm`, so a later build sorts higher.
-- **Installing:** Friction downloads the copy that matches the one it runs, with or without iCloud. It checks that the download has a valid signature, is Friction, was signed by its developer team, and is the build it asked for. Then it swaps it into `/Applications` and restarts.
+- **Installing:** Friction downloads the copy that matches the one it runs, with or without iCloud. It checks that the download has a valid signature, has the same bundle ID, was signed by the same developer team as the copy that's running, and is the build it asked for. Then it swaps it into `/Applications` and restarts.
 - **Not a quit:** the restart is logged as an update.
 - **Not locked:** updating works in the lock window too. Friction is gone for a few seconds, and when the new copy starts during a block, it picks the dimming up again.
 

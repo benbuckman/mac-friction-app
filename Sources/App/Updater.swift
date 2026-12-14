@@ -4,10 +4,34 @@ import Foundation
 import Security
 
 /// The parts of updating that need no network or files, so they're tested directly.
+/// Where a copy of Friction looks for newer builds. It's a build setting,
+/// `FRICTION_UPDATE_SOURCE`, usually set in `Local.xcconfig`, which git ignores. So the source
+/// code names nobody's builds, and a copy built without the setting has no updater.
+enum UpdateSource: Equatable {
+    /// No source was set. This copy doesn't check for updates.
+    case none
+    /// A GitHub repo, as `owner/name`, whose releases are tagged `friction-<build>`.
+    case gitHub(repo: String)
+    /// The web address of a small JSON file that names the newest build and its files.
+    case manifest(URL)
+
+    static func parse(_ text: String?) -> UpdateSource {
+        let text = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty { return .none }
+        if let url = URL(string: text), url.scheme == "https", url.host != nil { return .manifest(url) }
+        if text.range(of: #"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$"#, options: .regularExpression) != nil {
+            return .gitHub(repo: text)
+        }
+        return .none
+    }
+
+    /// This copy's source, stamped into its Info.plist when it was built.
+    static var current: UpdateSource {
+        parse(Bundle.main.object(forInfoDictionaryKey: "FrictionUpdateSource") as? String)
+    }
+}
+
 enum UpdateLogic {
-    static let repo = "benbuckman/mac-friction-app"
-    /// The Apple developer team that signs Friction. An update must be signed by it.
-    static let teamID = "VU86L262UD"
     static let tagPrefix = "friction-"
 
     /// A build stamp is the UTC date and time of the build, as `yyyyMMdd.HHmm`.
@@ -47,6 +71,17 @@ enum UpdateLogic {
         return result
     }
 
+    /// The build in a manifest file, with its files' download addresses. The file looks like
+    /// `{"build": "20261214.0224", "files": {"Friction-20261214.0224-no-icloud.zip": "https://…"}}`.
+    static func releases(fromManifest data: Data) -> [String: [String: URL]] {
+        struct Manifest: Decodable {
+            var build: String
+            var files: [String: URL]
+        }
+        guard let manifest = try? JSONDecoder().decode(Manifest.self, from: data), isBuildStamp(manifest.build) else { return [:] }
+        return [manifest.build: manifest.files]
+    }
+
     /// Whether `candidate` is a newer build than `current`. Build stamps sort as text. A current
     /// build without a stamp, such as one built in Xcode, counts as older.
     static func isNewer(_ candidate: String, than current: String) -> Bool {
@@ -60,11 +95,29 @@ enum UpdateLogic {
         "Friction-\(build)-\(sharedBudget ? "with-icloud" : "no-icloud").zip"
     }
 
-    /// Whether the app at `url` is Friction, validly signed by the team in `teamID`.
-    static func isSignedByTeam(appAt url: URL) -> Bool {
+    /// The developer team that signed the copy that's running, or nil if it has none, as with an
+    /// ad hoc signature. An update must be signed by the same team.
+    static func ownTeamID() -> String? {
+        var code: SecCode?
+        guard SecCodeCopySelf([], &code) == errSecSuccess, let code else { return nil }
+        var staticCode: SecStaticCode?
+        guard SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode else { return nil }
+        var info: CFDictionary?
+        guard SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
+              let dictionary = info as? [String: Any] else { return nil }
+        return dictionary[kSecCodeInfoTeamIdentifier as String] as? String
+    }
+
+    /// Whether the app at `url` has a valid signature, the bundle ID `bundleID`, and a signing
+    /// certificate that belongs to `team`.
+    static func isSigned(appAt url: URL, byTeam team: String, bundleID: String) -> Bool {
+        // The team and bundle ID go into a requirement string, so refuse anything unusual in them.
+        let safe = #"^[A-Za-z0-9.-]+$"#
+        guard team.range(of: safe, options: .regularExpression) != nil,
+              bundleID.range(of: safe, options: .regularExpression) != nil else { return false }
         var code: SecStaticCode?
         guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess, let code else { return false }
-        let text = "anchor apple generic and identifier \"net.benbuckman.friction\" and certificate leaf[subject.OU] = \"\(teamID)\""
+        let text = "anchor apple generic and identifier \"\(bundleID)\" and certificate leaf[subject.OU] = \"\(team)\""
         var requirement: SecRequirement?
         guard SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess, let requirement else { return false }
         let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate)
@@ -72,15 +125,18 @@ enum UpdateLogic {
     }
 }
 
-/// Finds newer builds of Friction among the releases in its GitHub repo, and installs one on
-/// request. It asks GitHub directly, which works with no sign-in when the repo is public. While
-/// the repo is private, it falls back to GitHub's `gh` tool, if that's installed and signed in.
+/// Finds newer builds of Friction at this copy's update source, and installs one on request.
+/// For a GitHub repo, it asks GitHub directly, which works with no sign-in when the repo is
+/// public. For a private repo, it falls back to GitHub's `gh` tool, if that's installed and
+/// signed in. A copy with no update source doesn't check.
 /// An update's restart isn't a quit: it's logged as an update. Updating isn't locked near a
 /// block. If one is running, the new copy picks its dimming up again within seconds.
 @MainActor
 final class Updater: ObservableObject {
     enum State: Equatable {
         case idle
+        /// This copy was built without an update source.
+        case notConfigured
         case checking
         case upToDate
         case available(build: String)
@@ -95,6 +151,7 @@ final class Updater: ObservableObject {
     @Published private(set) var lastChecked: Date?
 
     let currentBuild = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+    let source = UpdateSource.current
     private let log: EscapeLog
     private var cancellables: Set<AnyCancellable> = []
     /// Download addresses from the last direct check, by build and file name. Empty when the
@@ -127,19 +184,34 @@ final class Updater: ObservableObject {
     func check() {
         if case .updating = state { return }
         if state == .checking { return }
+        if source == .none {
+            state = .notConfigured
+            return
+        }
         state = .checking
         Task {
             do {
                 let newest: String?
-                if let direct = await Self.directReleases() {
-                    directAssets = direct
-                    newest = direct.keys.max()
-                } else if let gh = ghPath {
-                    directAssets = [:]
-                    let json = try await Self.run(gh, ["release", "list", "--repo", UpdateLogic.repo, "--limit", "50", "--json", "tagName"])
-                    newest = UpdateLogic.newestBuild(inReleaseList: json)
-                } else {
-                    throw Failure(message: "GitHub didn't list Friction's releases without a sign-in, and GitHub's gh tool isn't installed to sign in with.")
+                switch source {
+                case .none:
+                    newest = nil
+                case let .manifest(url):
+                    guard let found = await Self.manifestReleases(at: url) else {
+                        throw Failure(message: "The update source didn't answer, or its file isn't in the expected form.")
+                    }
+                    directAssets = found
+                    newest = found.keys.max()
+                case let .gitHub(repo):
+                    if let direct = await Self.directReleases(repo: repo) {
+                        directAssets = direct
+                        newest = direct.keys.max()
+                    } else if let gh = ghPath {
+                        directAssets = [:]
+                        let json = try await Self.run(gh, ["release", "list", "--repo", repo, "--limit", "50", "--json", "tagName"])
+                        newest = UpdateLogic.newestBuild(inReleaseList: json)
+                    } else {
+                        throw Failure(message: "GitHub didn't list the releases without a sign-in, and GitHub's gh tool isn't installed to sign in with.")
+                    }
                 }
                 lastChecked = Date()
                 if let newest, UpdateLogic.isNewer(newest, than: currentBuild) {
@@ -153,10 +225,20 @@ final class Updater: ObservableObject {
         }
     }
 
+    /// The build named by a manifest file. Nil when it can't be fetched or read.
+    private static func manifestReleases(at url: URL) async -> [String: [String: URL]]? {
+        var request = URLRequest(url: url, timeoutInterval: 20)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        let releases = UpdateLogic.releases(fromManifest: data)
+        return releases.isEmpty ? nil : releases
+    }
+
     /// The releases, asked from GitHub with no sign-in. Nil when that doesn't work: the repo is
     /// private, or GitHub can't be reached.
-    private static func directReleases() async -> [String: [String: URL]]? {
-        guard let url = URL(string: "https://api.github.com/repos/\(UpdateLogic.repo)/releases?per_page=30") else { return nil }
+    private static func directReleases(repo: String) async -> [String: [String: URL]]? {
+        guard let url = URL(string: "https://api.github.com/repos/\(repo)/releases?per_page=30") else { return nil }
         var request = URLRequest(url: url, timeoutInterval: 20)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("Friction-updater", forHTTPHeaderField: "User-Agent")
@@ -174,11 +256,11 @@ final class Updater: ObservableObject {
                 throw Failure(message: "GitHub didn't send \(asset).")
             }
             try FileManager.default.moveItem(at: file, to: folder.appendingPathComponent(asset))
-        } else if let gh = ghPath {
-            _ = try await Self.run(gh, ["release", "download", UpdateLogic.tagPrefix + build, "--repo", UpdateLogic.repo,
+        } else if case let .gitHub(repo) = source, let gh = ghPath {
+            _ = try await Self.run(gh, ["release", "download", UpdateLogic.tagPrefix + build, "--repo", repo,
                                         "--pattern", asset, "--dir", folder.path])
         } else {
-            throw Failure(message: "There's no way to download \(asset): the release isn't public, and gh isn't installed.")
+            throw Failure(message: "There's no way to download \(asset) from this copy's update source.")
         }
     }
 
@@ -203,8 +285,12 @@ final class Updater: ObservableObject {
                 _ = try await Self.run("/usr/bin/ditto", ["-x", "-k", work.appendingPathComponent(asset).path, unpacked.path])
                 let newApp = unpacked.appendingPathComponent("Friction.app")
 
-                guard UpdateLogic.isSignedByTeam(appAt: newApp) else {
-                    throw Failure(message: "The download isn't a copy of Friction signed by its developer, so it wasn't installed.")
+                // An update must come from whoever signed the copy that's running.
+                guard let team = UpdateLogic.ownTeamID(), let bundleID = Bundle.main.bundleIdentifier else {
+                    throw Failure(message: "This copy isn't signed by a developer team, so it can't check who signed an update.")
+                }
+                guard UpdateLogic.isSigned(appAt: newApp, byTeam: team, bundleID: bundleID) else {
+                    throw Failure(message: "The download isn't signed by the same developer as this copy, so it wasn't installed.")
                 }
                 let downloaded = Bundle(url: newApp)?.infoDictionary?["CFBundleVersion"] as? String
                 guard downloaded == build else {

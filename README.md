@@ -79,7 +79,6 @@ You can also dim by hand from the menu, for 15 minutes to 2 hours.
 The project signs with the author's Apple developer team and bundle IDs. To build your own copy, change these first:
 
 - In `project.yml`: `DEVELOPMENT_TEAM`, the bundle ID `net.benbuckman.friction`, and the iCloud store ID. To do without iCloud, remove the `ubiquity-kvstore-identifier` entitlement, and Friction keeps its escape budget on each Mac.
-- In `Sources/App/Updater.swift`: `repo` and `teamID`, which say where updates come from and who must have signed them.
 - In `LaunchAgents/` and `Sources/App/KeepRunning.swift`: the agent's label, if you change the bundle ID.
 
 Then:
@@ -92,16 +91,18 @@ bin/install    # a release build, installed in /Applications
 
 `bin/install` refuses to run during a block or the hour before it, because Friction would log the restart as a quit.
 
+A copy you build this way doesn't check for updates. The repo has no downloadable builds: the author's own builds are kept privately.
+
 ## Updates
 
-Each release on GitHub carries two copies of the app:
+Friction can update itself, if you tell your build where your builds are published. It's off by default.
 
-- **`-with-icloud`:** shares the escape budget between your Macs through iCloud. It needs a provisioning profile, so it runs only on Macs registered in the developer account.
-- **`-no-icloud`:** keeps the budget on each Mac, and runs on any Mac. It's for a Mac where iCloud key-value syncing is turned off, such as a managed one.
-
-After the first install, Friction updates itself from **Settings → General → Updates**. It checks that a download is Friction, signed by its developer team, before installing it. An update's restart is logged as an update, not as a quit.
-
-For a first install on a Mac that doesn't build Friction, each release includes `install-friction.sh`, which needs GitHub's `gh` tool.
+- **Setting it up:** create `Local.xcconfig` beside `Config.xcconfig`, and set `FRICTION_UPDATE_SOURCE` to a GitHub repo, as `owner/name`. The repo can be private, in which case each Mac needs GitHub's `gh` tool, signed in. Git ignores `Local.xcconfig`, so the setting stays on your Mac.
+- **Publishing a build:** `bin/release` builds two copies and publishes them to that repo as a release:
+  - **`-with-icloud`** shares the escape budget between your Macs through iCloud. It needs a provisioning profile, so it runs only on Macs registered in your developer account.
+  - **`-no-icloud`** keeps the budget on each Mac, and runs on any Mac. It's for a Mac where iCloud key-value syncing is turned off, such as a managed one.
+- **Updating:** each Mac then offers the newer build in **Settings → General → Updates**. Before installing a download, Friction checks that it was signed by the same developer team as the copy that's running. The restart is logged as an update, not as a quit.
+- **A Mac that doesn't build Friction:** each release includes `install-friction.sh` for its first install.
 
 The builds are signed for development and aren't notarized by Apple.
 
@@ -121,3 +122,9 @@ bin/          test, install, release, and install-from-release
 - **Tests:** `bin/test` runs the unit tests, which cover the rules: title matching, cooling off, the budget's day and week, warning lists, duplicate events, and the updater's checks. They run inside an empty app, so they don't dim the screen or touch your real log. The dimming, the calendar reading, and the relaunch agent aren't covered by tests.
 - **CI:** GitHub Actions runs the tests on every push, with ad hoc signing.
 - **Releases:** `bin/release` builds both copies and publishes them as a GitHub release.
+
+## License
+
+Friction is free for noncommercial use, under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). For commercial use, ask first, by opening an issue on this repo.
+
+Required Notice: Copyright 2026 Ben Buckman (https://github.com/benbuckman/mac-friction-app)

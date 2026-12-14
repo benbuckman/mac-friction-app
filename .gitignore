@@ -2,3 +2,4 @@
 *.xcodeproj/
 build/
 .DS_Store
+Local.xcconfig

@@ -1,0 +1,11 @@
+// Build settings that differ between the people who build Friction.
+// Put your own values in Local.xcconfig, beside this file. Git ignores that file.
+
+// Where this copy looks for newer builds. Either:
+//   - a GitHub repo, as owner/name, whose releases are tagged friction-<build>, or
+//   - the https address of a manifest file. Write its slashes as https:/$()/example.com/…,
+//     because two slashes start a comment in this kind of file.
+// Empty means the copy doesn't check for updates.
+FRICTION_UPDATE_SOURCE =
+
+#include? "Local.xcconfig"

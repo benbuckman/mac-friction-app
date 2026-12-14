@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 # Installs Friction on a Mac that doesn't build it: downloads the newest Friction release from
-# GitHub with gh, takes the copy without the iCloud store, and puts it in /Applications.
+# a GitHub repo of builds with gh, takes the copy without the iCloud store, and puts it in
+# /Applications.
 # Pass a release tag to install that one instead. Pass --force as the last argument to install
 # during a block. bin/release attaches this script to each release as install-friction.sh.
 set -euo pipefail
-repo="benbuckman/mac-friction-app"
+# bin/release fills these two in when it attaches this script to a release. To run the script
+# from the source instead, set FRICTION_BUILDS_REPO and FRICTION_TEAM_ID.
+repo="${FRICTION_BUILDS_REPO:-@BUILDS_REPO@}"
+team="${FRICTION_TEAM_ID:-@TEAM_ID@}"
+case "$repo$team" in *@*) echo "Set FRICTION_BUILDS_REPO and FRICTION_TEAM_ID, or use the install-friction.sh from a release." >&2; exit 1;; esac
 force=""
 tag=""
 for arg in "$@"; do
@@ -51,10 +56,10 @@ gh release download "$tag" --repo "$repo" --pattern "$asset" --dir "$work"
 ditto -x -k "$work/$asset" "$work/unpacked"
 app="$work/unpacked/Friction.app"
 
-# Only install a copy signed by Friction's developer team.
+# Only install a copy signed by the expected developer team.
 codesign --verify --strict "$app"
-if ! codesign -dv "$app" 2>&1 | grep -q "TeamIdentifier=VU86L262UD"; then
-  echo "This copy isn't signed by team VU86L262UD. Not installing." >&2; exit 1
+if ! codesign -dv "$app" 2>&1 | grep -q "TeamIdentifier=$team\$"; then
+  echo "This copy isn't signed by team $team. Not installing." >&2; exit 1
 fi
 
 # Put the new copy in place first, then quit the running one, so a restart finds the new copy.

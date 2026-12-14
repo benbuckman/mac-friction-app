@@ -51,8 +51,10 @@ struct GeneralSettingsView: View {
                             .buttonStyle(.borderedProminent)
                             .disabled(isBusy)
                     }
-                    Button("Check now") { updater.check() }
-                        .disabled(isBusy)
+                    if updater.source != .none {
+                        Button("Check now") { updater.check() }
+                            .disabled(isBusy)
+                    }
                 }
                 Text("An update restarts Friction for a few seconds. That's logged as an update, not as a quit. Updating works during a block too: the dimming comes back when Friction restarts.")
                     .font(.caption).foregroundStyle(.secondary)
@@ -76,6 +78,7 @@ struct GeneralSettingsView: View {
     private var updateText: String {
         switch updater.state {
         case .idle: "Not checked yet."
+        case .notConfigured: "This copy doesn't check for updates. It was built without an update source."
         case .checking: "Checking for updates…"
         case .upToDate: "Friction is up to date."
         case let .available(build): "Build \(build) is available."

@@ -12,12 +12,16 @@ Run from the repo root.
 | `bin/test` | Runs the unit tests. `bin/test --ci` signs ad hoc, as CI does. |
 | `bin/install` | Builds a release copy and installs it in `/Applications`. Refuses during a block or the hour before it, unless given `--force`. |
 | `swift bin/make-icon.swift` | Draws the app icon at every size into `Sources/Assets.xcassets`. Only needed when the design changes. |
-| `bin/release` | Publishes a GitHub release with both copies, with and without iCloud. Commit and push first. |
+| `bin/release` | Publishes a release with both copies, with and without iCloud, to the builds repo named in `Local.xcconfig`. Commit and push first. |
 
 ## Conventions
 
 - **Swift:** the pure rules live in small enums and structs with tests: `BlockMatcher`, `Reconciler`, `BudgetClock`, `WarningList`, `SharedKeys`, `UpdateLogic`. Put new rules there, with tests, and keep EventKit, AppKit, and iCloud out of them.
-- **Entitlements:** XcodeGen writes `Friction.entitlements` from `project.yml`, so change entitlements there. `Friction-NoICloud.entitlements` is written by hand.
+- **Local settings:** `Local.xcconfig` holds this Mac's `FRICTION_UPDATE_SOURCE`, the repo that builds are published to and updated from. Git ignores it, and it must stay out of the repo. Without it, a build has no updater, which is how CI builds.
+- **Builds aren't published in this repo.** They carry the signer's legal name, so they go to a separate builds repo. Don't create releases here.
+- **Commit messages:** no links to Claude sessions.
+- **Generated files:** XcodeGen writes `Info.plist` and `Friction.entitlements` from `project.yml`. Change them there.
+- **Entitlements:** `Friction-NoICloud.entitlements` is written by hand, for the copy without iCloud.
 - **Scripts in `bin/`:** bash that works with macOS's bash 3.2.
 - **Docs and comments:** this repo may be public. Don't put personal details in it: names, employers, other projects, or schedules. The author's credit, in the README and the About window, is the one exception.
 

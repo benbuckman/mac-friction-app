@@ -26,6 +26,25 @@ final class UpdateLogicTests: XCTestCase {
         XCTAssertEqual(UpdateLogic.releases(fromAPI: Data("{}".utf8)), [:])
     }
 
+    func testUpdateSource() {
+        XCTAssertEqual(UpdateSource.parse(nil), .none)
+        XCTAssertEqual(UpdateSource.parse("  "), .none)
+        XCTAssertEqual(UpdateSource.parse("someone/their-builds"), .gitHub(repo: "someone/their-builds"))
+        XCTAssertEqual(UpdateSource.parse("https://example.com/friction/latest.json"),
+                       .manifest(URL(string: "https://example.com/friction/latest.json")!))
+        XCTAssertEqual(UpdateSource.parse("http://example.com/latest.json"), .none, "only https")
+        XCTAssertEqual(UpdateSource.parse("not a repo"), .none)
+    }
+
+    func testReleasesFromManifest() {
+        let json = Data("""
+        {"build": "20261214.0224", "files": {"Friction-20261214.0224-no-icloud.zip": "https://example.com/a.zip"}}
+        """.utf8)
+        let releases = UpdateLogic.releases(fromManifest: json)
+        XCTAssertEqual(releases["20261214.0224"]?["Friction-20261214.0224-no-icloud.zip"]?.absoluteString, "https://example.com/a.zip")
+        XCTAssertEqual(UpdateLogic.releases(fromManifest: Data(#"{"build": "latest", "files": {}}"#.utf8)), [:])
+    }
+
     func testIsNewer() {
         XCTAssertTrue(UpdateLogic.isNewer("20261209.0101", than: "20261208.1945"))
         XCTAssertFalse(UpdateLogic.isNewer("20261208.1945", than: "20261208.1945"))
@@ -39,14 +58,21 @@ final class UpdateLogicTests: XCTestCase {
         XCTAssertEqual(UpdateLogic.assetName(build: "20261208.1945", sharedBudget: false), "Friction-20261208.1945-no-icloud.zip")
     }
 
-    func testSignatureCheck() {
+    func testSignatureCheck() throws {
         // The tests run inside a Friction build. On the developer's Mac it's signed by the team.
         // In CI it's signed ad hoc, so only the rejections are checked there.
+        let here = Bundle.main.bundleURL
+        let bundleID = Bundle.main.bundleIdentifier ?? ""
         if ProcessInfo.processInfo.environment["FRICTION_CI"] == nil {
-            XCTAssertTrue(UpdateLogic.isSignedByTeam(appAt: Bundle.main.bundleURL))
+            let team = try XCTUnwrap(UpdateLogic.ownTeamID(), "a developer's build is signed by a team")
+            XCTAssertTrue(UpdateLogic.isSigned(appAt: here, byTeam: team, bundleID: bundleID))
+            XCTAssertFalse(UpdateLogic.isSigned(appAt: here, byTeam: "ABCDE12345", bundleID: bundleID), "another team")
+            XCTAssertFalse(UpdateLogic.isSigned(appAt: here, byTeam: team, bundleID: "com.example.other"), "another app")
+            let calculator = URL(fileURLWithPath: "/System/Applications/Calculator.app")
+            XCTAssertFalse(UpdateLogic.isSigned(appAt: calculator, byTeam: team, bundleID: bundleID))
         } else {
-            XCTAssertFalse(UpdateLogic.isSignedByTeam(appAt: Bundle.main.bundleURL), "an ad hoc build isn't signed by the team")
+            XCTAssertNil(UpdateLogic.ownTeamID(), "an ad hoc build has no team")
         }
-        XCTAssertFalse(UpdateLogic.isSignedByTeam(appAt: URL(fileURLWithPath: "/System/Applications/Calculator.app")))
+        XCTAssertFalse(UpdateLogic.isSigned(appAt: here, byTeam: "A\" or anchor apple", bundleID: bundleID), "odd characters are refused")
     }
 }

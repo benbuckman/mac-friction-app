@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
-# Publishes a build of Friction as a release in its GitHub repo. Each release has two copies:
-# one that leaves out the iCloud key-value store (see Friction-NoICloud.entitlements) and keeps
-# its own escape budget, for a Mac where that syncing is turned off, and one as built, with the
-# store. It also carries install-friction.sh, for a Mac's first install. After that, each Mac
-# updates from Settings → General → Update.
+# Publishes a build of Friction as a release in a GitHub repo of builds, which can be private.
+# The repo comes from FRICTION_UPDATE_SOURCE in Local.xcconfig, so the copies it publishes look
+# for their updates in the same place. Each release has two copies: one that leaves out the
+# iCloud key-value store (see Friction-NoICloud.entitlements) and keeps its own escape budget,
+# for a Mac where that syncing is turned off, and one as built, with the store. It also carries
+# install-friction.sh, for a Mac's first install. After that, each Mac updates from
+# Settings → General → Updates.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-repo="benbuckman/mac-friction-app"
+
+repo="$(sed -n 's/^FRICTION_UPDATE_SOURCE *= *//p' Local.xcconfig 2>/dev/null | tail -1 | tr -d ' ')"
+if ! echo "$repo" | grep -q -E '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$'; then
+  echo "Set FRICTION_UPDATE_SOURCE in Local.xcconfig to the GitHub repo that holds your builds, as owner/name." >&2
+  exit 1
+fi
 
 # The release points at a commit, so the source must be committed and on GitHub.
 if [ -n "$(git status --porcelain -- .)" ]; then
@@ -54,9 +61,11 @@ if ! codesign -d --entitlements - --xml "$shared" 2>/dev/null | plutil -p - | gr
 fi
 shared_zip="$work/Friction-$build-with-icloud.zip"
 ditto -c -k --keepParent "$shared" "$shared_zip"
-cp bin/install-from-release "$work/install-friction.sh"
+# The install script, with the builds repo and the signing team filled in.
+team="$(codesign -dv "$app" 2>&1 | sed -n 's/^TeamIdentifier=//p')"
+sed -e "s|@BUILDS_REPO@|$repo|" -e "s|@TEAM_ID@|$team|" bin/install-from-release > "$work/install-friction.sh"
 
 gh release create "friction-$build" "$zip" "$shared_zip" "$work/install-friction.sh" \
-  --repo "$repo" --target "$sha" --title "Friction build $build" \
-  --notes "Friction build $build, from commit ${sha:0:7}. Signed for development, not notarized. Two copies: no-icloud, which runs on any Mac, and with-icloud, for Macs registered in the developer account. First install: install-friction.sh. After that: the Update button in Friction's Settings."
+  --repo "$repo" --title "Friction build $build" \
+  --notes "Friction build $build, from source commit ${sha:0:7}. Signed for development, not notarized. Two copies: no-icloud, which runs on any Mac, and with-icloud, for Macs registered in the developer account. First install: install-friction.sh. After that: the Update button in Friction's Settings."
 echo "Released friction-$build"

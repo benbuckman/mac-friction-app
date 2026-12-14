@@ -5,6 +5,11 @@ options:
   bundleIdPrefix: net.benbuckman
   deploymentTarget:
     macOS: "14.0"
+# Config.xcconfig holds the settings that differ between builders, and includes Local.xcconfig
+# if there is one.
+configFiles:
+  Debug: Config.xcconfig
+  Release: Config.xcconfig
 settings:
   base:
     DEVELOPMENT_TEAM: VU86L262UD
@@ -25,6 +30,16 @@ targets:
           copyFiles:
             destination: wrapper
             subpath: Contents/Library/LaunchAgents
+    # XcodeGen writes Info.plist from these properties. Xcode adds the INFOPLIST_KEY settings
+    # below to it when it builds.
+    info:
+      path: Info.plist
+      properties:
+        # Where this copy looks for updates, from Config.xcconfig or Local.xcconfig.
+        FrictionUpdateSource: $(FRICTION_UPDATE_SOURCE)
+        # The version, and the build stamp that bin/install and bin/release pass in.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
     # XcodeGen writes this file from the properties below, so edit them here, not the file.
     entitlements:
       path: Friction.entitlements

@@ -4,7 +4,7 @@ import AppKit
 /// named after its build, so the build shown here says which release this copy is.
 enum AboutPanel {
     static let author = "Ben Buckman"
-    static let repoURL = URL(string: "https://github.com/\(UpdateLogic.repo)")!
+    static let repoURL = URL(string: "https://github.com/benbuckman/mac-friction-app")!
 
     static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?" }
     static var build: String { Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?" }
