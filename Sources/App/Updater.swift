@@ -355,6 +355,10 @@ final class Updater: ObservableObject {
     }
 
     private static func restart() {
+        // If Settings is open, such as for the Update button, open it again after the restart.
+        if NSApp.windows.contains(where: { $0.isVisible && ($0.identifier?.rawValue.contains("Settings") ?? false) }) {
+            KeepRunning.askToReopenSettings()
+        }
         KeepRunning.handingOver = true
         if !KeepRunning.isAgentInstance {
             // Nothing restarts Friction when Keep Friction running is off, so open the new copy
