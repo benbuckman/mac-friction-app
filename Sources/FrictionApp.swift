@@ -104,6 +104,7 @@ private struct MenuContent: View {
             }
         } else if let snoozed = engine.snoozedBlock, let until = snoozed.snoozedUntil {
             Text("Snoozed until \(until.formatted(date: .omitted, time: .shortened)): \(snoozed.title)")
+            Button("End snooze now") { engine.endSnooze() }
         }
         if engine.calendarUnavailable {
             Text("Calendar unavailable. Using Friction's own copy")

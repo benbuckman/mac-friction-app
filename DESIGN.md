@@ -55,6 +55,7 @@ Friction keeps its own copy of upcoming blocks, so that changing the calendar at
 - **Snooze:** undims for 30 minutes. Two a day.
   - With "the whole event", the dimming fades back in if the block is still running.
   - With "the first N minutes", a snooze postpones the dimming, which then runs for its usual N minutes. So a snooze can't outlast a short block.
+- **Ending a snooze early:** the menu's "End snooze now" brings the dimming back, with the usual fade-in. The snooze stays spent, so short snoozes aren't free. It needs no reason and isn't locked, because it only adds dimming.
 - **Undim:** ends the block. One a week, offered when the day's snoozes are used up.
 - **A reason:** every snooze and undim asks for one, which is logged.
 - **When the budget is used up,** there's no way out on the card until the dimming ends.

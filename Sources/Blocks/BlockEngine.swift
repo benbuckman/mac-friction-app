@@ -223,6 +223,17 @@ final class BlockEngine: ObservableObject {
         scheduleWarnings()
     }
 
+    /// Ends a snooze early: the dimming fades back in now. The snooze stays spent, so snoozing
+    /// briefly isn't free. With "the first N minutes", the dimming then runs its N minutes.
+    func endSnooze() {
+        let now = Date()
+        let snoozed = blocks.filter { !$0.ended && ($0.snoozedUntil.map { now < $0 } ?? false) && now < dimEnd($0) }
+        guard !snoozed.isEmpty else { return }
+        update(snoozed) { $0.snoozedUntil = now }
+        save()
+        scheduleWarnings()
+    }
+
     private func update(_ targets: [PlannedBlock], _ change: (inout PlannedBlock) -> Void) {
         let ids = Set(targets.map(\.id))
         for index in blocks.indices where ids.contains(blocks[index].id) { change(&blocks[index]) }

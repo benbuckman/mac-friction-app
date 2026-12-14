@@ -190,6 +190,13 @@ final class ReconcilerTests: XCTestCase {
         XCTAssertEqual(Reconciler.dimEnd(of: planned, base: fiveMinutes, snoozePostpones: false), at(3))
     }
 
+    func testEndingASnoozeEarlyRunsTheFullDimmingFromThen() {
+        // Snoozed 2 minutes in, ended 5 minutes later, at "now": 5 minutes of dimming from now.
+        var planned = PlannedBlock(block("a", -7, 30))
+        planned.snoozedUntil = now
+        XCTAssertEqual(Reconciler.dimEnd(of: planned, base: fiveMinutes, snoozePostpones: true), at(5))
+    }
+
     func testASnoozedBlockIsKeptUntilItsPostponedDimmingEnds() {
         // The block's own 5 minutes ended 2 minutes ago, but the snooze moved them later.
         var planned = PlannedBlock(block("a", -7, 30))
