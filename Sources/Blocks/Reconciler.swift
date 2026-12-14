@@ -85,6 +85,12 @@ enum Reconciler {
             let seenInWindow = old.lastSeen.map { $0 >= lockStart } ?? true
 
             guard let new = current[old.id] else {
+                // The calendar lists only events that haven't ended. A block whose dimming a
+                // snooze moved past its event's end is still running, not deleted.
+                if old.end <= now {
+                    result.append(old)
+                    continue
+                }
                 // Gone from the calendar: deleted, unmarked, or declined. Late only if Friction
                 // saw it within its last hour, so a deletion made while the Mac slept is free.
                 if locked && seenInWindow {

@@ -197,6 +197,19 @@ final class ReconcilerTests: XCTestCase {
         XCTAssertEqual(Reconciler.dimEnd(of: planned, base: fiveMinutes, snoozePostpones: true), at(5))
     }
 
+    func testAnEventThatEndedDuringASnoozeIsNotADelete() {
+        // The event ran from 30 to 5 minutes ago. The snooze moved its 5 minutes of dimming to
+        // end 3 minutes from now. The calendar no longer lists the event, because it has ended.
+        var planned = PlannedBlock(block("a", -30, -5))
+        planned.snoozedUntil = at(-2)
+        planned.lastSeen = at(-10)
+        let result = Reconciler.reconcile(snapshot: [planned], calendar: [], now: now,
+                                          dimEnd: fiveMinutes, snoozesLeft: 2, snoozePostpones: true)
+        XCTAssertEqual(result.events, [])
+        XCTAssertEqual(result.blocks.map(\.id), ["a"])
+        XCTAssertEqual(result.blocks.first?.orphaned, false)
+    }
+
     func testASnoozedBlockIsKeptUntilItsPostponedDimmingEnds() {
         // The block's own 5 minutes ended 2 minutes ago, but the snooze moved them later.
         var planned = PlannedBlock(block("a", -7, 30))

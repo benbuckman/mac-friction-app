@@ -12,8 +12,8 @@ Run from the repo root.
 | `bin/test` | Runs the unit tests. `bin/test --ci` signs ad hoc, as CI does. |
 | `bin/install` | Builds a release copy and installs it in `/Applications`. Refuses during a block or the hour before it, unless given `--force`. |
 | `swift bin/make-icon.swift` | Draws the app icon at every size into `Sources/Assets.xcassets`. Only needed when the design changes. |
-| `open friction://update` | Has the installed Friction check for and install the newest release, logged as an update. Use this to update a Mac, not `bin/install-from-release`. |
-| `open friction://restart` | Restarts the installed Friction, logged as a restart, not a quit. |
+| `open -a /Applications/Friction.app friction://update` | Has the installed Friction check for and install the newest release, logged as an update. Use this to update a Mac, not `bin/install-from-release`. |
+| `open -a /Applications/Friction.app friction://restart` | Restarts the installed Friction, logged as a restart, not a quit. Without `-a`, macOS may send the URL to a build copy in `build/`, which quits because Friction is already running. |
 | `bin/release` | Publishes a release with both copies, with and without iCloud, to the builds repo named in `Local.xcconfig`. Commit and push first. |
 
 ## Conventions
@@ -32,6 +32,7 @@ Run from the repo root.
 The developer's Mac usually has Friction running, with its relaunch agent on.
 
 - **Don't restart Friction during a block or the hour before it.** It logs the restart as a quit. `bin/install` checks this.
+- **Sharing with other Macs:** `~/Library/Application Support/Friction/peers-status.json` shows its state and recent events.
 - **A test run doesn't touch the running copy.** The tests launch an empty app, not Friction.
 - **A test run re-signs the Debug build** with Xcode's testing entitlements, which leave out calendar access. Build again before running that copy.
 - **Don't cancel a block by deleting it from `blocks.json`.** If the calendar still has the event, Friction adds it back without its snooze. Mark it `ended` instead.

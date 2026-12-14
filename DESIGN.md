@@ -125,7 +125,7 @@ Macs without the iCloud store, such as a managed Mac where iCloud key-value sync
 - **Builds:** a build is stamped with its UTC date and time, as `yyyyMMdd.HHmm`, so a later build sorts higher.
 - **Installing:** Friction downloads the copy that matches the one it runs, with or without iCloud. It checks that the download has a valid signature, has the same bundle ID, was signed by the same developer team as the copy that's running, and is the build it asked for. Then it swaps it into `/Applications` and restarts.
 - **Not a quit:** the restart is logged as an update. If Settings was open, it opens again.
-- **From a script:** `open friction://update` checks and installs the newest build, as the button does. `open friction://restart` restarts Friction, logged as a restart. Neither is counted as a way around a block: an update must pass the same checks, and Friction picks up any dimming again when it restarts.
+- **From a script:** `open -a /Applications/Friction.app friction://update` checks and installs the newest build, as the button does. `open -a /Applications/Friction.app friction://restart` restarts Friction, logged as a restart. Neither is counted as a way around a block: an update must pass the same checks, and Friction picks up any dimming again when it restarts.
 - **Not locked:** updating works in the lock window too. Friction is gone for a few seconds, and when the new copy starts during a block, it picks the dimming up again.
 
 ## Files on disk
