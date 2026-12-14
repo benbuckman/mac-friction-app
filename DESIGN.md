@@ -136,6 +136,7 @@ In `~/Library/Application Support/Friction/`:
 |---|---|
 | `blocks.json` | Friction's own copy of upcoming blocks |
 | `log.json` | The log |
+| `peers-status.json` | The local-network sharing's state and recent events, for diagnosing it |
 | `heartbeat.json` | When Friction last ran, and whether it quit normally |
 
 Settings are in the app's preferences, `net.benbuckman.friction`.

@@ -46,6 +46,11 @@ final class PeerLink: ObservableObject {
     /// Services this copy is connecting or connected to, so it dials each one once.
     private var dialed: Set<String> = []
     private var cancellables: Set<AnyCancellable> = []
+    /// Recent events, newest last, for the status file.
+    private var events: [String] = []
+    private var browserState = "not started"
+    private let statusURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Friction/peers-status.json")
 
     private enum Key {
         static let code = "peer.code"
@@ -158,7 +163,8 @@ final class PeerLink: ObservableObject {
             listener.newConnectionHandler = { [weak self] connection in
                 MainActor.assumeIsolated { self?.open(connection, service: nil) }
             }
-            listener.start(queue: .main)
+            note("starting with a pairing code")
+        listener.start(queue: .main)
             self.listener = listener
         } catch {
             problem = "Friction couldn't listen on the local network: \(error.localizedDescription)"
@@ -187,12 +193,15 @@ final class PeerLink: ObservableObject {
     }
 
     private func listenerChanged(_ state: NWListener.State) {
+        note("listener \(state), port \(listener?.port.map { "\($0)" } ?? "none")")
         if case let .failed(error) = state {
             problem = "Friction couldn't listen on the local network: \(error.localizedDescription)"
         }
     }
 
     private func browserChanged(_ state: NWBrowser.State) {
+        browserState = "\(state)"
+        note("browser \(state)")
         switch state {
         case let .failed(error), let .waiting(error):
             problem = Self.describe(error)
@@ -214,7 +223,11 @@ final class PeerLink: ObservableObject {
 
     /// Connects to each other copy of Friction that Bonjour has found and isn't connected yet.
     private func dialAll() {
-        guard let browser, !code.isEmpty else { return }
+        guard let browser, !code.isEmpty else {
+            note("dial skipped: \(browser == nil ? "no browser" : "no code")")
+            return
+        }
+        note("dial: found \(browser.browseResults.map { "\($0.endpoint)" }.sorted()), dialed \(dialed.sorted())")
         for result in browser.browseResults {
             guard case let .service(service, _, _, _) = result.endpoint,
                   !service.hasSuffix(macID), !dialed.contains(service) else { continue }
@@ -236,6 +249,7 @@ final class PeerLink: ObservableObject {
 
     private func connectionChanged(_ id: ObjectIdentifier, _ state: NWConnection.State) {
         guard let link = links[id] else { return }
+        note("connection \(link.service ?? "incoming from \(link.connection.endpoint)"): \(state)")
         switch state {
         case .ready:
             link.ready = true
@@ -281,7 +295,12 @@ final class PeerLink: ObservableObject {
     }
 
     private func handle(_ line: Data, from link: Link) {
-        guard let state = try? JSONDecoder().decode(PeerState.self, from: line), state.mac != macID else { return }
+        guard let state = try? JSONDecoder().decode(PeerState.self, from: line) else {
+            note("couldn't read a state from \(link.service ?? "an incoming connection")")
+            return
+        }
+        guard state.mac != macID else { return }
+        if link.peerName == nil { note("heard from \(state.name)") }
         link.peerName = state.name
         peers[state.mac] = state
         if let data = try? JSONEncoder().encode(peers) { UserDefaults.standard.set(data, forKey: Key.peers) }
@@ -306,6 +325,39 @@ final class PeerLink: ObservableObject {
         let names = Set(links.values.filter(\.ready).compactMap(\.peerName))
         let sorted = names.sorted()
         if sorted != connectedNames { connectedNames = sorted }
+        writeStatus()
+    }
+
+    // MARK: The status file
+
+    /// Records an event in the status file, `peers-status.json` in Friction's Application
+    /// Support folder, for diagnosing the connection from a shell.
+    private func note(_ event: String) {
+        events.append("\(Date().formatted(.iso8601)) \(event)")
+        if events.count > 100 { events.removeFirst(events.count - 100) }
+        writeStatus()
+    }
+
+    private func writeStatus() {
+        let status: [String: Any] = [
+            "writtenAt": Date().formatted(.iso8601),
+            "build": Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?",
+            "macID": macID,
+            "name": name,
+            "codeSet": !code.isEmpty,
+            "problem": problem ?? "",
+            "listenerPort": listener?.port.map { "\($0)" } ?? "",
+            "browser": browserState,
+            "found": browser?.browseResults.map { "\($0.endpoint)" }.sorted() ?? [],
+            "dialed": dialed.sorted(),
+            "links": links.values.map { ["service": $0.service ?? "incoming", "ready": $0.ready,
+                                         "peer": $0.peerName ?? "", "state": "\($0.connection.state)"] },
+            "connected": connectedNames,
+            "peersHeardFrom": peers.mapValues { "\($0.name), \($0.sentAt.formatted(.iso8601))" },
+            "events": events,
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: status, options: [.prettyPrinted, .sortedKeys]) else { return }
+        try? data.write(to: statusURL, options: .atomic)
     }
 
     // MARK: Encoding
