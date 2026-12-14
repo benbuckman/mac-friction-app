@@ -46,6 +46,8 @@ final class BlockEngine: ObservableObject {
     let log: EscapeLog
     /// The iCloud store shared with the user's other Macs, and with a companion app if there is one.
     let shared = SharedStore()
+    /// Friction on the user's other Macs, over the local network, for Macs without iCloud.
+    let peers: PeerLink
     private let reader: CalendarReader
     private let dimmer: Dimmer
     private let settings: DimSettings
@@ -75,6 +77,7 @@ final class BlockEngine: ObservableObject {
         self.reader = reader
         self.dimmer = dimmer
         self.settings = settings
+        peers = PeerLink(macID: shared.macID)
         let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Friction", isDirectory: true)
         log = EscapeLog(directory: directory)
@@ -89,7 +92,19 @@ final class BlockEngine: ObservableObject {
         dimmer.engine = self
 
         // One escape budget across both Macs, through the shared store.
-        log.otherCounts = { [shared] date in (shared.otherSnoozes(on: date), shared.otherUndims(inWeekOf: date)) }
+        // One escape budget across the Macs, through iCloud and the local network. A Mac
+        // heard from both ways counts once.
+        log.otherCounts = { [shared, peers] date in
+            (PeerRules.othersTotal([shared.snoozesByMac(on: date), peers.snoozesByMac(on: date)], excluding: shared.macID),
+             PeerRules.othersTotal([shared.undimsByMac(inWeekOf: date), peers.undimsByMac(inWeekOf: date)], excluding: shared.macID))
+        }
+        peers.currentState = { [weak self] in self?.peerState() ?? PeerState(mac: "", name: "", sentAt: Date(), snoozes: [:], undims: [:]) }
+        peers.onSnooze = { [weak self] action, from in self?.applyPeerSnooze(action, from: from) }
+        peers.$changes
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.tick() }
+            .store(in: &cancellables)
         log.onSpend = { [weak self] in self?.publishCounts() }
         publishCounts()
         // When another device changes the store, such as a companion app marking today done, look again.
@@ -162,6 +177,40 @@ final class BlockEngine: ObservableObject {
 
     private func publishCounts() {
         shared.publish(snoozes: log.ownSnoozes(), undims: log.ownUndims(), at: Date())
+        peers.broadcast()
+    }
+
+    /// What this Mac tells its other Macs: its own counts for the current budget day and week.
+    private func peerState() -> PeerState {
+        let now = Date()
+        let day = SharedKeys.dateString(BudgetClock.dayStart(containing: now))
+        let week = SharedKeys.dateString(BudgetClock.weekStart(containing: now))
+        return PeerState(mac: shared.macID, name: peers.name, sentAt: now,
+                         snoozes: [day: log.ownSnoozes(at: now)], undims: [week: log.ownUndims(at: now)])
+    }
+
+    /// Another Mac snoozed: snooze the blocks dimming here now, without spending a snooze here.
+    /// Or it ended its snooze early: end the snoozes it caused.
+    private func applyPeerSnooze(_ action: PeerRules.SnoozeAction, from name: String) {
+        let now = Date()
+        switch action {
+        case .none:
+            return
+        case let .apply(until):
+            let active = activeBlocks(at: now)
+            guard !active.isEmpty else { return }
+            update(active) { $0.snoozedUntil = until }
+            log.add(.snoozeFromOtherMac, block: active.map(\.title).joined(separator: ", "), detail: "From \(name)")
+            prompt = nil
+            dimmer.stop()
+        case let .end(until):
+            let snoozed = blocks.filter { $0.snoozedUntil == until && now < until }
+            guard !snoozed.isEmpty else { return }
+            update(snoozed) { $0.snoozedUntil = now }
+        }
+        save()
+        scheduleWarnings()
+        tick()
     }
 
     /// A block within its cooling-off window: from 1 hour before it starts until its dimming
@@ -209,6 +258,7 @@ final class BlockEngine: ObservableObject {
             let until = now.addingTimeInterval(EscapeBudget.snoozeLength)
             update(active) { $0.snoozedUntil = until }
             log.add(.snooze, block: titles, reason: reason)
+            peers.announceSnooze(until: until)
         case .undim:
             guard log.snoozesLeft(at: now) == 0, log.undimsLeft(at: now) > 0 else { prompt = nil; return }
             update(active) { $0.ended = true }
@@ -232,6 +282,7 @@ final class BlockEngine: ObservableObject {
         update(snoozed) { $0.snoozedUntil = now }
         save()
         scheduleWarnings()
+        peers.announceSnoozeEnded()
     }
 
     private func update(_ targets: [PlannedBlock], _ change: (inout PlannedBlock) -> Void) {

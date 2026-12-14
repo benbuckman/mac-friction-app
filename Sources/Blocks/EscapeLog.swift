@@ -28,6 +28,8 @@ struct LogEntry: Codable, Identifiable, Equatable {
         case agentOff
         /// Friction updated itself to a newer build. Not a way around a block.
         case updated
+        /// Another Mac snoozed, so this Mac's blocks were snoozed too. Spent on that Mac.
+        case snoozeFromOtherMac
 
         /// Whether this spends one of the day's snoozes.
         var spendsSnooze: Bool { self == .snooze || self == .lateMove }
@@ -48,6 +50,7 @@ struct LogEntry: Codable, Identifiable, Equatable {
             case .stoppedUnexpectedly: "Friction stopped without quitting, such as a Force Quit or a crash, near a block"
             case .agentOff: "Keep Friction running was turned off"
             case .updated: "Friction updated itself"
+            case .snoozeFromOtherMac: "Snoozed with another Mac's snooze"
             }
         }
     }
@@ -128,9 +131,9 @@ final class EscapeLog: ObservableObject {
         let week = entries.filter { $0.date >= weekStart && $0.date < weekEnd }
         let snoozes = week.filter(\.kind.spendsSnooze).count
         let undims = week.filter(\.kind.spendsUndim).count
-        // An update isn't a way around a block, so it isn't counted.
-        let updates = week.filter { $0.kind == .updated }.count
-        return (snoozes, undims, week.count - snoozes - undims - updates)
+        // An update isn't a way around a block, and another Mac's snooze is counted on that Mac.
+        let notCounted = week.filter { $0.kind == .updated || $0.kind == .snoozeFromOtherMac }.count
+        return (snoozes, undims, week.count - snoozes - undims - notCounted)
     }
 
     /// Writes the log as readable text and opens it.

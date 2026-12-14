@@ -105,6 +105,19 @@ Copies of Friction on several Macs can share one escape budget through an iCloud
 - **The day status is optional.** A companion app that tracks the habit the blocks serve can mark a day done or skipped. Friction then doesn't dim, warn for, or lock Settings around that day's exercise and meditation blocks. Friction only reads this key.
 - **The copy without iCloud:** a build that lacks the store's entitlement skips the store and keeps its budget on that Mac. That copy is for a Mac where iCloud key-value syncing is turned off. Across a Mac with the store and one without, the budgets are separate.
 
+## Other Macs on the local network
+
+Macs without the iCloud store, such as a managed Mac where iCloud key-value syncing is turned off, can share with Friction's other copies over the local network.
+
+- **Pairing:** each Mac sets the same pairing code in **Settings → General**. No code means no sharing. The code is locked in the lock window, like the other settings, because changing it would split the budget.
+- **Finding each other:** each copy advertises itself with Bonjour as `_friction._tcp`, looks for the others, and connects to each one it finds. It also accepts their connections, so a firewall on one Mac doesn't stop the link. macOS asks once, on each Mac, to allow Friction on the local network.
+- **Encryption:** the connection uses TLS with a key made from the pairing code. A copy with a different code fails the handshake.
+- **What's sent:** each Mac sends its Mac ID, its computer name, its own snooze and undim counts for the current budget day and week, and its latest snooze. It sends them on connecting, after each change, and every minute.
+- **One budget:** each Mac adds the other Macs' counts to its own. A Mac heard from through both iCloud and the network counts once, at the higher count. Each Mac keeps the last counts it heard, across restarts, so being apart doesn't reset them.
+- **Snoozes:** a snooze on one Mac snoozes every block dimming on the others at that moment, until the same time. It's spent only on the Mac where it was asked for. The other Macs log it as "Snoozed with another Mac's snooze", which the weekly summary doesn't count.
+- **End snooze now** on the Mac that snoozed ends the snooze on the others too.
+- **Apart:** each Mac works on its own. A snooze heard about more than 2 minutes after it was spent isn't applied, so a snooze spent while apart doesn't carry over.
+
 ## Updates
 
 - **The update source** is a build setting, `FRICTION_UPDATE_SOURCE`, usually set in `Local.xcconfig`, which git ignores. It's either a GitHub repo, as `owner/name`, or the https address of a manifest file, which is a small JSON file that names the newest build and its files. A copy built without it doesn't check for updates.

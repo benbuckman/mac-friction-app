@@ -38,6 +38,9 @@ struct GeneralSettingsView: View {
                 Button("Open Login Items & Extensions…") { keepRunning.openLoginItems() }
 
                 Divider()
+                OtherMacsSection(peers: engine.peers, engine: engine)
+
+                Divider()
                 Text("Updates").font(.headline)
                 Text(buildText)
                     .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
@@ -106,5 +109,51 @@ struct GeneralSettingsView: View {
         case .notFound: "Off. macOS can't find the agent in this copy of Friction."
         @unknown default: "Unknown."
         }
+    }
+}
+
+/// Sharing the escape budget and snoozes with Friction on other Macs, over the local network.
+private struct OtherMacsSection: View {
+    @ObservedObject var peers: PeerLink
+    @ObservedObject var engine: BlockEngine
+    @State private var draft: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Other Macs on this network").font(.headline)
+            HStack {
+                TextField("Pairing code", text: Binding(get: { draft ?? peers.code }, set: { draft = $0 }))
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 220)
+                    .onSubmit(save)
+                Button("Save", action: save)
+                    .disabled(draft == nil || draft == peers.code)
+            }
+            // Changing the code during a block would split the budget, so it's locked then.
+            .disabled(engine.lockedUntil != nil)
+
+            Text(statusText)
+                .font(.callout)
+                .foregroundStyle(peers.problem == nil ? Color.secondary : Color.orange)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Set the same code on each Mac. When they're on the same network, they share one escape budget, and a snooze on one snoozes whatever block is dimming on the other. The code encrypts the connection, so pick something others won't guess.")
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func save() {
+        guard let draft else { return }
+        peers.setCode(draft)
+        self.draft = nil
+    }
+
+    private var statusText: String {
+        if peers.code.isEmpty { return "Off. No pairing code." }
+        if let problem = peers.problem { return problem }
+        if !peers.connectedNames.isEmpty {
+            return "Connected to \(peers.connectedNames.joined(separator: ", "))."
+        }
+        return "Looking for your other Macs on this network."
     }
 }

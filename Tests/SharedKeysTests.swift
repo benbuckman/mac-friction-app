@@ -76,5 +76,10 @@ final class BlockDedupeTests: XCTestCase {
         let result = Block.deduplicated([block("b", "🛑 Errands", 60, 90), block("a", "🛑 Run", 0, 30), block("c", "🛑 Run", 0, 45)])
         XCTAssertEqual(result.map(\.id), ["a", "c", "b"])
     }
-}
 
+    func testCountsByMac() {
+        let prefix = SharedKeys.snoozes(day: "2026-12-14", mac: "")
+        let values: [String: Any] = [prefix + "A": 1, prefix + "B": 2, "friction.snoozes.2026-12-13.A": 5, "other": 3]
+        XCTAssertEqual(SharedKeys.byMac(prefix: prefix, in: values), ["A": 1, "B": 2])
+    }
+}

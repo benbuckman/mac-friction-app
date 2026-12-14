@@ -40,6 +40,9 @@ targets:
         # The version, and the build stamp that bin/install and bin/release pass in.
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Friction finds its copies on the user's other Macs with Bonjour, for sharing snoozes.
+        NSBonjourServices: [_friction._tcp]
+        NSLocalNetworkUsageDescription: "Friction looks for itself on your other Macs on this network, to share one escape budget and your snoozes with them. It connects only to copies set up with the same pairing code."
     # XcodeGen writes this file from the properties below, so edit them here, not the file.
     entitlements:
       path: Friction.entitlements

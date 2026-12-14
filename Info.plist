@@ -20,5 +20,11 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>FrictionUpdateSource</key>
 	<string>$(FRICTION_UPDATE_SOURCE)</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_friction._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Friction looks for itself on your other Macs on this network, to share one escape budget and your snoozes with them. It connects only to copies set up with the same pairing code.</string>
 </dict>
 </plist>

@@ -47,6 +47,7 @@ Each one asks for a reason, which goes in a log. When the budget is used up, the
 
 - **Cooling off:** a block you delete less than an hour before it starts still runs. A block you move in that hour costs a snooze.
 - **Locked settings:** from an hour before a block until its dimming ends, the settings can't be changed.
+- **One budget across your Macs:** through iCloud, or over the local network with a pairing code, for a Mac without iCloud. A snooze on one Mac snoozes the others' blocks too.
 - **Relaunch:** with **Keep Friction running** on, macOS restarts Friction within seconds if it quits.
 - **A log:** every escape and every way around a block is recorded, with a weekly summary.
 

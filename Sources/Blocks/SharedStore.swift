@@ -32,6 +32,16 @@ enum SharedKeys {
         }
     }
 
+    /// The counts under `prefix`, by the Mac ID that ends each key.
+    static func byMac(prefix: String, in values: [String: Any]) -> [String: Int] {
+        var result: [String: Int] = [:]
+        for (key, value) in values where key.hasPrefix(prefix) {
+            guard let n = value as? Int else { continue }
+            result[String(key.dropFirst(prefix.count))] = n
+        }
+        return result
+    }
+
     /// Whether a stored day status says done or skipped.
     static func dayIsSettled(_ value: Any?) -> Bool {
         guard let dict = value as? [String: Any] else { return false }
@@ -85,20 +95,18 @@ final class SharedStore: ObservableObject {
         prune()
     }
 
-    /// Snoozes the other Mac spent in the budget day containing `date`.
-    func otherSnoozes(on date: Date) -> Int {
-        guard let store else { return 0 }
+    /// Snoozes each Mac spent in the budget day containing `date`, by Mac ID, this one included.
+    func snoozesByMac(on date: Date) -> [String: Int] {
+        guard let store else { return [:] }
         let day = SharedKeys.dateString(BudgetClock.dayStart(containing: date))
-        return SharedKeys.othersTotal(prefix: SharedKeys.snoozes(day: day, mac: ""), excluding: macID,
-                                      in: store.dictionaryRepresentation)
+        return SharedKeys.byMac(prefix: SharedKeys.snoozes(day: day, mac: ""), in: store.dictionaryRepresentation)
     }
 
-    /// Undims the other Mac spent in the budget week containing `date`.
-    func otherUndims(inWeekOf date: Date) -> Int {
-        guard let store else { return 0 }
+    /// Undims each Mac spent in the budget week containing `date`, by Mac ID, this one included.
+    func undimsByMac(inWeekOf date: Date) -> [String: Int] {
+        guard let store else { return [:] }
         let week = SharedKeys.dateString(BudgetClock.weekStart(containing: date))
-        return SharedKeys.othersTotal(prefix: SharedKeys.undims(week: week, mac: ""), excluding: macID,
-                                      in: store.dictionaryRepresentation)
+        return SharedKeys.byMac(prefix: SharedKeys.undims(week: week, mac: ""), in: store.dictionaryRepresentation)
     }
 
     /// Writes this Mac's counts for the day and week containing `date`.
