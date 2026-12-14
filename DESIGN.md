@@ -109,7 +109,7 @@ Copies of Friction on several Macs can share one escape budget through an iCloud
 
 Macs without the iCloud store, such as a managed Mac where iCloud key-value syncing is turned off, can share with Friction's other copies over the local network.
 
-- **Pairing:** each Mac sets the same pairing code in **Settings → General**. No code means no sharing. The code is locked in the lock window, like the other settings, because changing it would split the budget.
+- **Pairing:** each Mac sets the same pairing code in **Settings → General**. No code means no sharing. In the lock window, a code can be set where there was none, because that only joins the budget. Changing or clearing a code is locked then, because that would split the budget.
 - **Finding each other:** each copy advertises itself with Bonjour as `_friction._tcp`, looks for the others, and connects to each one it finds. It also accepts their connections, so a firewall on one Mac doesn't stop the link. macOS asks once, on each Mac, to allow Friction on the local network.
 - **Encryption:** the connection uses TLS with a key made from the pairing code. A copy with a different code fails the handshake.
 - **What's sent:** each Mac sends its Mac ID, its computer name, its own snooze and undim counts for the current budget day and week, and its latest snooze. It sends them on connecting, after each change, and every minute.

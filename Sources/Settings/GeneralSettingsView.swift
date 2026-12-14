@@ -129,8 +129,9 @@ private struct OtherMacsSection: View {
                 Button("Save", action: save)
                     .disabled(draft == nil || draft == peers.code)
             }
-            // Changing the code during a block would split the budget, so it's locked then.
-            .disabled(engine.lockedUntil != nil)
+            // Changing or clearing the code during a block would split the budget, so that's
+            // locked then. Setting a first code only joins the budget, so it isn't.
+            .disabled(engine.lockedUntil != nil && !peers.code.isEmpty)
 
             Label(statusText, systemImage: statusIcon)
                 .font(.callout)
