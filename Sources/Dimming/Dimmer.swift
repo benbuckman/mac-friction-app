@@ -133,6 +133,15 @@ final class Dimmer: ObservableObject {
         }
     }
 
+    /// Skips the rest of the fade-in: the dimming goes to full strength now.
+    func dimNow() {
+        guard fade != nil else { return }
+        fadeTimer?.invalidate()
+        fadeTimer = nil
+        fade = nil
+        apply()
+    }
+
     func stop() {
         fadeTimer?.invalidate()
         fadeTimer = nil
@@ -316,12 +325,21 @@ private struct StatusCard: View {
                 if dimmer.mode == .block, let engine = dimmer.engine {
                     BlockControls(engine: engine, log: engine.log, dimmer: dimmer)
                 } else {
-                    Button { dimmer.stop() } label: {
-                        Text("Stop dimming").font(.title3.bold()).frame(maxWidth: .infinity)
+                    HStack {
+                        if dimmer.fade != nil {
+                            Button { dimmer.dimNow() } label: {
+                                Text("Dim now").font(.title3.bold()).frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.large)
+                        }
+                        Button { dimmer.stop() } label: {
+                            Text("Stop dimming").font(.title3.bold()).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.red)
+                        .controlSize(.large)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.red)
-                    .controlSize(.large)
                 }
             }
             .frame(width: 320)

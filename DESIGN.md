@@ -31,6 +31,7 @@ A block with only the marker is a general block. Every block dims. The kind deci
 - **Start:** at the event's start time.
 - **Length, a setting:** the whole event, or its first N minutes, 5 by default. With N minutes, the dimming ends N minutes after the start or at the event's end, whichever comes first.
 - **Fade-in:** the dimming grows from nothing to full over a set time, 2 minutes by default.
+- **Dim now:** on a dim started from the menu, the card and the menu offer a button beside "Stop dimming" that skips the rest of the fade-in. A block has no such button, because it would end the fade early.
 - **A block already in progress follows the clock.** When Friction starts or the Mac wakes during a block, the fade picks up where it would be by now, so waking late doesn't earn extra time. If the fade would be over already, the dimming comes up over 10 seconds.
 - **A block the Mac slept through** doesn't dim afterward.
 - **Overlapping blocks** dim as one stretch.

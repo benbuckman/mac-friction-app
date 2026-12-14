@@ -97,6 +97,9 @@ private struct MenuContent: View {
         if dimmer.isOn {
             Text(statusText)
             if dimmer.mode == .manual {
+                if dimmer.fade != nil {
+                    Button("Dim now") { dimmer.dimNow() }
+                }
                 Button("Stop dimming") { dimmer.stop() }
             }
         } else if let snoozed = engine.snoozedBlock, let until = snoozed.snoozedUntil {
