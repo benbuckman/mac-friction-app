@@ -69,6 +69,7 @@ In the lock window, the Dimming and Calendar settings can't be changed, and **Ke
 A launch agent, registered through `SMAppService`, starts Friction at login and restarts it about 5 seconds after any exit: Quit, Force Quit, or a crash.
 
 - It works only for the copy in `/Applications`.
+- **Turning it on or off restarts Friction,** because macOS then runs it, or stops running it. The new copy opens Settings again. Turning it off starts a plain copy a few seconds later, so Friction stays running until you quit it.
 - It can be turned on at any time, and off only outside the lock window. macOS also lists it under System Settings → General → Login Items & Extensions, where it can be turned off. Friction logs that.
 - Only one copy of Friction runs at a time. A copy opened by hand quits if another is running.
 

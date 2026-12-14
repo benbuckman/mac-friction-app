@@ -47,8 +47,10 @@ struct FrictionApp: App {
     }
 
     var body: some Scene {
-        MenuBarExtra("Friction", systemImage: dimmer.isOn ? "circle.lefthalf.filled" : "circle.dotted") {
+        MenuBarExtra {
             MenuContent(dimmer: dimmer, reader: reader, engine: engine, keepRunning: keepRunning, updater: updater)
+        } label: {
+            MenuBarIcon(isDimming: dimmer.isOn)
         }
 
         Settings {
@@ -61,6 +63,20 @@ struct FrictionApp: App {
                     .tabItem { Label("Calendar", systemImage: "calendar") }
             }
         }
+    }
+}
+
+/// The menu-bar icon. It's on screen from launch, so it's where Friction reopens Settings after
+/// turning "Keep Friction running" on or off restarted it.
+private struct MenuBarIcon: View {
+    let isDimming: Bool
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        Image(systemName: isDimming ? "circle.lefthalf.filled" : "circle.dotted")
+            .onAppear {
+                KeepRunning.reopenSettingsIfAsked { openSettings() }
+            }
     }
 }
 

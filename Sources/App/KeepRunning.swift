@@ -21,6 +21,41 @@ final class KeepRunning: ObservableObject {
     /// True while this copy quits to hand over to the agent's copy, so the quit isn't logged.
     static var handingOver = false
 
+    private static let reopenKey = "keepRunning.reopenSettingsAt"
+    /// How long after a toggle the next copy still reopens Settings. An older request is stale.
+    nonisolated static let reopenWindow: TimeInterval = 30
+
+    /// Whether a request to reopen Settings, made at `askedAt`, still applies at `now`.
+    nonisolated static func shouldReopenSettings(askedAt: TimeInterval?, now: TimeInterval) -> Bool {
+        guard let askedAt else { return false }
+        return now - askedAt >= 0 && now - askedAt < reopenWindow
+    }
+
+    /// Turning the agent on or off restarts Friction, which closes the Settings window. This
+    /// leaves a note for the copy that starts next, so it opens Settings again.
+    static func askToReopenSettings() {
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: reopenKey)
+        UserDefaults.standard.synchronize()
+    }
+
+    /// Called when Friction has started. Opens Settings if the last copy asked for it.
+    static func reopenSettingsIfAsked(open: () -> Void) {
+        let asked = UserDefaults.standard.object(forKey: reopenKey) as? TimeInterval
+        UserDefaults.standard.removeObject(forKey: reopenKey)
+        guard shouldReopenSettings(askedAt: asked, now: Date().timeIntervalSince1970) else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        open()
+    }
+
+    /// Starts Friction again a few seconds from now, in its own session so that launchd doesn't
+    /// stop it along with the agent's copy. Used when turning the agent off, which stops Friction.
+    private static func relaunchAfterAgentStops() {
+        let helper = Process()
+        helper.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+        helper.arguments = ["-e", "use POSIX; POSIX::setsid(); sleep 3; exec '/usr/bin/open', '/Applications/Friction.app'"]
+        try? helper.run()
+    }
+
     /// Called first at launch. Keeps one copy of Friction running. A copy opened by hand quits
     /// if another is already running. The agent's copy asks a hand-opened copy to quit.
     static func claimSingleInstance() {
@@ -77,9 +112,10 @@ final class KeepRunning: ObservableObject {
     }
 
     /// Turns the agent on. launchd starts the agent's copy at once, and this copy hands over to
-    /// it and quits.
+    /// it and quits. The agent's copy opens Settings again.
     func turnOn() {
         guard isInApplications else { return }
+        Self.askToReopenSettings()
         do {
             try service.register()
             setWanted(true)
@@ -89,10 +125,13 @@ final class KeepRunning: ObservableObject {
         refresh()
     }
 
-    /// Turns the agent off. launchd stops the agent's copy, so Friction quits.
+    /// Turns the agent off. launchd stops the agent's copy, so Friction quits. A new copy, which
+    /// the agent doesn't control, starts a few seconds later and opens Settings again.
     func turnOff() {
         setWanted(false)
         Self.handingOver = true
+        Self.askToReopenSettings()
+        if Self.isAgentInstance { Self.relaunchAfterAgentStops() }
         do { try service.unregister() } catch { NSLog("Friction: couldn't unregister the relaunch agent: \(error)") }
         // Only the agent's copy is stopped by unregistering. A copy opened by hand keeps running.
         if !Self.isAgentInstance { Self.handingOver = false }

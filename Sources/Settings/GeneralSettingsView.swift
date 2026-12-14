@@ -31,7 +31,7 @@ struct GeneralSettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Text("Turning this on restarts Friction once, so it runs under macOS's control. Turning it off quits Friction: open it again from Applications. macOS also lists it under Login Items & Extensions, where it can be turned off. Friction logs that.")
+                Text("Turning this on or off restarts Friction once, and Settings opens again. macOS also lists it under Login Items & Extensions, where it can be turned off. Friction logs that.")
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
