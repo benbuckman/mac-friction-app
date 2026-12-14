@@ -19,7 +19,7 @@ Run from the repo root.
 - **Swift:** the pure rules live in small enums and structs with tests: `BlockMatcher`, `Reconciler`, `BudgetClock`, `WarningList`, `SharedKeys`, `UpdateLogic`. Put new rules there, with tests, and keep EventKit, AppKit, and iCloud out of them.
 - **Entitlements:** XcodeGen writes `Friction.entitlements` from `project.yml`, so change entitlements there. `Friction-NoICloud.entitlements` is written by hand.
 - **Scripts in `bin/`:** bash that works with macOS's bash 3.2.
-- **Docs and comments:** this repo may be public. Don't put personal details in it: names, employers, other projects, or schedules. The author's credit in the About window is the one exception.
+- **Docs and comments:** this repo may be public. Don't put personal details in it: names, employers, other projects, or schedules. The author's credit, in the README and the About window, is the one exception.
 
 ## Working on a Mac that runs Friction
 

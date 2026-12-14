@@ -1,10 +1,10 @@
 # Friction: a screen dimmer for Mac
 
-Friction is a menu-bar app that dims and blurs your Mac's screen during blocks of time you've planned to spend away from it, such as a workout or an errand. It doesn't lock the Mac. It makes the screen unpleasant enough that stepping away is easier than staying.
+Friction is a menu-bar app that dims and blurs your Mac's screen during blocks of time you've planned to spend away from the computer, such as a workout or an errand. It doesn't lock the Mac. It makes the screen unpleasant enough that stepping away is easier than staying.
 
-You plan a block by putting an event on your calendar with 🛑 at the start of its title. Friction warns you before it starts, fades the screen when it does, and gives you a small, limited budget of ways out.
+You plan a block by putting an event on your calendar and starting its title with a marker you choose, which can be any emoji or word. For example, with 🛑 as the marker, an event titled "🛑 Run" is a block. Friction warns you before it starts, fades the screen when it does, and gives you a small, limited budget of ways out.
 
-Friction is a personal project. It isn't affiliated with any other app of the same name.
+The Friction app is a personal project by Ben Buckman. It isn't affiliated with any other app of the same name, or with any other company/employer.
 
 ## Why it works this way
 
@@ -14,7 +14,7 @@ It's friction, not security. You administer your own Mac, so you can always get 
 
 ## Planning a block
 
-Put an event on a calendar that Friction follows, with a title that starts with the marker, 🛑 by default:
+Put an event on a calendar that Friction follows, with a title that starts with your marker. The marker is a setting. It can be any emoji or word, such as `[block]`. These examples use the default, 🛑:
 
 - `🛑 🏃 Run`
 - `🛑 yoga`

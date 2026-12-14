@@ -37,7 +37,7 @@ enum AboutPanel {
         byline[.font] = NSFont.boldSystemFont(ofSize: NSFont.smallSystemFontSize)
         let text = NSMutableAttributedString(string: "by \(author)\n", attributes: byline)
         text.append(NSAttributedString(
-            string: "A screen dimmer for Mac. It dims the screen during calendar blocks you've planned to spend away from it.\n\(budget)\n",
+            string: "A screen dimmer for Mac. It dims the screen during calendar blocks you've planned to spend away from the computer.\n\(budget)\n",
             attributes: attributes))
         var link = attributes
         link[.link] = repoURL
