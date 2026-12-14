@@ -8,6 +8,8 @@ Inspired by [Brick](https://getbrick.com/), which similarly adds friction (for e
 
 The Friction app is a personal project by Ben Buckman. It isn't affiliated with any other app of the same name, or with any other company/employer.
 
+The app's code is written by Claude Code with Ben at the keyboard.
+
 ## Why it works this way
 
 On iPhone, apps can block other apps through Apple's Screen Time interfaces. Those interfaces don't exist for blocking on the Mac: `ManagedSettingsStore`, `AuthorizationCenter`, and `DeviceActivityCenter` are unavailable there. So a Mac app has to make its own friction. Friction dims the screen, because that works over every app, including full-screen ones.
