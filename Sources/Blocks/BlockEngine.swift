@@ -99,7 +99,8 @@ final class BlockEngine: ObservableObject {
              PeerRules.othersTotal([shared.undimsByMac(inWeekOf: date), peers.undimsByMac(inWeekOf: date)], excluding: shared.macID))
         }
         peers.currentState = { [weak self] in self?.peerState() ?? PeerState(mac: "", name: "", sentAt: Date(), snoozes: [:], undims: [:]) }
-        peers.onSnooze = { [weak self] action, from in self?.applyPeerSnooze(action, from: from) }
+        peers.onSnooze = { [weak self] until, from in self?.applyPeerSnooze(until: until, from: from) }
+        peers.onSnoozeEnded = { [weak self] until in self?.endPeerSnooze(until: until) }
         peers.$changes
             .dropFirst()
             .receive(on: RunLoop.main)
@@ -189,25 +190,26 @@ final class BlockEngine: ObservableObject {
                          snoozes: [day: log.ownSnoozes(at: now)], undims: [week: log.ownUndims(at: now)])
     }
 
-    /// Another Mac snoozed: snooze the blocks dimming here now, without spending a snooze here.
-    /// Or it ended its snooze early: end the snoozes it caused.
-    private func applyPeerSnooze(_ action: PeerRules.SnoozeAction, from name: String) {
+    /// Another Mac snoozed: snooze the blocks dimming here now, until the same time, without
+    /// spending a snooze here.
+    private func applyPeerSnooze(until: Date, from name: String) {
+        let active = activeBlocks(at: Date())
+        guard !active.isEmpty else { return }
+        update(active) { $0.snoozedUntil = until }
+        log.add(.snoozeFromOtherMac, block: active.map(\.title).joined(separator: ", "), detail: "From \(name)")
+        prompt = nil
+        dimmer.stop()
+        save()
+        scheduleWarnings()
+        tick()
+    }
+
+    /// Another Mac ended a snooze early: end it here too, on the blocks it snoozed.
+    private func endPeerSnooze(until: Date) {
         let now = Date()
-        switch action {
-        case .none:
-            return
-        case let .apply(until):
-            let active = activeBlocks(at: now)
-            guard !active.isEmpty else { return }
-            update(active) { $0.snoozedUntil = until }
-            log.add(.snoozeFromOtherMac, block: active.map(\.title).joined(separator: ", "), detail: "From \(name)")
-            prompt = nil
-            dimmer.stop()
-        case let .end(until):
-            let snoozed = blocks.filter { $0.snoozedUntil == until && now < until }
-            guard !snoozed.isEmpty else { return }
-            update(snoozed) { $0.snoozedUntil = now }
-        }
+        let snoozed = blocks.filter { !$0.ended && PeerRules.sameSnooze($0.snoozedUntil, until) && now < until }
+        guard !snoozed.isEmpty else { return }
+        update(snoozed) { $0.snoozedUntil = now }
         save()
         scheduleWarnings()
         tick()

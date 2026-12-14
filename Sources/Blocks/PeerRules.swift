@@ -14,6 +14,9 @@ struct PeerState: Codable, Equatable {
     var undims: [String: Int]
     /// The sender's latest snooze, so the receiver can snooze its own blocks too.
     var snooze: PeerSnooze?
+    /// Snoozes the sender ended early with "End snooze now", its own or another Mac's, by ID.
+    /// Only those still running are listed.
+    var endedSnoozes: [String] = []
 }
 
 /// A snooze one Mac spent, as told to the others.
@@ -22,8 +25,6 @@ struct PeerSnooze: Codable, Equatable {
     /// When it was spent.
     var at: Date
     var until: Date
-    /// When it was ended early with "End snooze now", if it was.
-    var endedAt: Date?
 }
 
 /// The rules for sharing with other Macs. Pure, so they're tested without a network.
@@ -45,25 +46,30 @@ enum PeerRules {
         return best.values.reduce(0, +)
     }
 
-    enum SnoozeAction: Equatable {
-        case none
-        /// Snooze the blocks dimming now, until this time.
-        case apply(until: Date)
-        /// End the snoozes that run until this time.
-        case end(until: Date)
+    /// Whether to apply another Mac's latest snooze here: one not applied yet, still running,
+    /// and fresh.
+    /// - Parameter known: IDs of the snoozes this Mac already has, its own and others'.
+    static func shouldApply(_ snooze: PeerSnooze?, known: Set<String>, ended: Set<String>, now: Date) -> Bool {
+        guard let snooze else { return false }
+        return !known.contains(snooze.id) && !ended.contains(snooze.id) && now < snooze.until
+            && now.timeIntervalSince(snooze.at) < freshness
     }
 
-    /// What to do about another Mac's latest snooze.
-    /// - Parameters:
-    ///   - applied: IDs of snoozes from other Macs already applied here.
-    ///   - ended: IDs of those whose early end was already applied here.
-    static func action(for snooze: PeerSnooze?, applied: Set<String>, ended: Set<String>, now: Date) -> SnoozeAction {
-        guard let snooze else { return .none }
-        if snooze.endedAt != nil {
-            return applied.contains(snooze.id) && !ended.contains(snooze.id) ? .end(until: snooze.until) : .none
+    /// The snoozes to end here because another Mac ended them: ones this Mac has, that are
+    /// still running and not ended here yet. Returns when each one runs until.
+    /// - Parameter known: this Mac's snoozes, its own and others', by ID, with when each ends.
+    static func snoozesToEnd(_ endedThere: [String], known: [String: Date], ended: Set<String>, now: Date) -> [String: Date] {
+        var result: [String: Date] = [:]
+        for id in endedThere where !ended.contains(id) {
+            if let until = known[id], now < until { result[id] = until }
         }
-        guard !applied.contains(snooze.id), now < snooze.until,
-              now.timeIntervalSince(snooze.at) < freshness else { return .none }
-        return .apply(until: snooze.until)
+        return result
+    }
+
+    /// Whether a block's snooze is the one that runs until `until`. The saved copy of the blocks
+    /// keeps whole seconds, so the times may differ by less than a second.
+    static func sameSnooze(_ blockUntil: Date?, _ until: Date) -> Bool {
+        guard let blockUntil else { return false }
+        return abs(blockUntil.timeIntervalSince(until)) < 1.5
     }
 }

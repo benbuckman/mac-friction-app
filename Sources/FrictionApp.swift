@@ -43,7 +43,10 @@ struct FrictionApp: App {
         let engine = BlockEngine(reader: reader, dimmer: dimmer, settings: settings)
         _engine = StateObject(wrappedValue: engine)
         _keepRunning = StateObject(wrappedValue: KeepRunning(log: engine.log))
-        _updater = StateObject(wrappedValue: Updater(log: engine.log))
+        let updater = Updater(log: engine.log)
+        _updater = StateObject(wrappedValue: updater)
+        URLCommands.shared.updater = updater
+        URLCommands.shared.install()
     }
 
     var body: some Scene {

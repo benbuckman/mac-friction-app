@@ -30,6 +30,8 @@ struct LogEntry: Codable, Identifiable, Equatable {
         case updated
         /// Another Mac snoozed, so this Mac's blocks were snoozed too. Spent on that Mac.
         case snoozeFromOtherMac
+        /// Restarted on request, with `friction://restart`.
+        case restarted
 
         /// Whether this spends one of the day's snoozes.
         var spendsSnooze: Bool { self == .snooze || self == .lateMove }
@@ -51,6 +53,7 @@ struct LogEntry: Codable, Identifiable, Equatable {
             case .agentOff: "Keep Friction running was turned off"
             case .updated: "Friction updated itself"
             case .snoozeFromOtherMac: "Snoozed with another Mac's snooze"
+            case .restarted: "Friction restarted on request"
             }
         }
     }
@@ -131,8 +134,9 @@ final class EscapeLog: ObservableObject {
         let week = entries.filter { $0.date >= weekStart && $0.date < weekEnd }
         let snoozes = week.filter(\.kind.spendsSnooze).count
         let undims = week.filter(\.kind.spendsUndim).count
-        // An update isn't a way around a block, and another Mac's snooze is counted on that Mac.
-        let notCounted = week.filter { $0.kind == .updated || $0.kind == .snoozeFromOtherMac }.count
+        // An update or a restart isn't a way around a block, and another Mac's snooze is counted
+        // on that Mac.
+        let notCounted = week.filter { [.updated, .restarted, .snoozeFromOtherMac].contains($0.kind) }.count
         return (snoozes, undims, week.count - snoozes - undims - notCounted)
     }
 

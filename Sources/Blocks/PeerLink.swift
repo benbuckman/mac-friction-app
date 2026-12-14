@@ -23,8 +23,10 @@ final class PeerLink: ObservableObject {
 
     /// What this Mac tells the others. Set by the block engine.
     var currentState: (() -> PeerState)?
-    /// Called for another Mac's snooze, with what to do and the sender's name.
-    var onSnooze: ((PeerRules.SnoozeAction, String) -> Void)?
+    /// Called for another Mac's snooze, with when it ends and the sender's name.
+    var onSnooze: ((Date, String) -> Void)?
+    /// Called when another Mac ended a snooze early, with when that snooze would have ended.
+    var onSnoozeEnded: ((Date) -> Void)?
 
     let macID: String
     let name: String
@@ -34,8 +36,10 @@ final class PeerLink: ObservableObject {
     /// This Mac's latest snooze, sent to the others.
     private(set) var ownSnooze: PeerSnooze?
 
-    private var appliedSnoozes: Set<String> = []
-    private var endedSnoozes: Set<String> = []
+    /// The snoozes this Mac has, its own and other Macs', by ID, with when each ends.
+    private var known: [String: Date]
+    /// Snoozes ended early, here or on another Mac, by ID.
+    private var ended: Set<String>
     private var listener: NWListener?
     private var browser: NWBrowser?
     private var links: [ObjectIdentifier: Link] = [:]
@@ -47,6 +51,8 @@ final class PeerLink: ObservableObject {
         static let code = "peer.code"
         static let peers = "peer.lastStates"
         static let ownSnooze = "peer.ownSnooze"
+        static let known = "peer.knownSnoozes"
+        static let ended = "peer.endedSnoozes"
     }
 
     /// One connection to another Mac, with the bytes received but not yet read.
@@ -70,6 +76,9 @@ final class PeerLink: ObservableObject {
             .flatMap { try? JSONDecoder().decode([String: PeerState].self, from: $0) } ?? [:]
         ownSnooze = (UserDefaults.standard.data(forKey: Key.ownSnooze))
             .flatMap { try? JSONDecoder().decode(PeerSnooze.self, from: $0) }
+        known = (UserDefaults.standard.data(forKey: Key.known))
+            .flatMap { try? JSONDecoder().decode([String: Date].self, from: $0) } ?? [:]
+        ended = Set(UserDefaults.standard.stringArray(forKey: Key.ended) ?? [])
 
         // Send the state every minute, which also keeps the budget day current, and dial any
         // Mac that dropped off.
@@ -109,17 +118,18 @@ final class PeerLink: ObservableObject {
 
     /// Tells the other Macs about a snooze spent here.
     func announceSnooze(until: Date) {
-        ownSnooze = PeerSnooze(id: UUID().uuidString, at: Date(), until: until, endedAt: nil)
-        saveOwnSnooze()
+        let snooze = PeerSnooze(id: UUID().uuidString, at: Date(), until: until)
+        ownSnooze = snooze
+        known[snooze.id] = until
+        saveSnoozes()
         broadcast()
     }
 
-    /// Tells the other Macs that this Mac ended its snooze early.
+    /// Tells the other Macs that this Mac ended its snoozes early, its own and theirs.
     func announceSnoozeEnded() {
-        guard var snooze = ownSnooze, snooze.endedAt == nil, Date() < snooze.until else { return }
-        snooze.endedAt = Date()
-        ownSnooze = snooze
-        saveOwnSnooze()
+        let now = Date()
+        for (id, until) in known where now < until { ended.insert(id) }
+        saveSnoozes()
         broadcast()
     }
 
@@ -277,15 +287,18 @@ final class PeerLink: ObservableObject {
         if let data = try? JSONEncoder().encode(peers) { UserDefaults.standard.set(data, forKey: Key.peers) }
         updateConnected()
 
-        let action = PeerRules.action(for: state.snooze, applied: appliedSnoozes, ended: endedSnoozes, now: Date())
-        if let snooze = state.snooze {
-            switch action {
-            case .apply: appliedSnoozes.insert(snooze.id)
-            case .end: endedSnoozes.insert(snooze.id)
-            case .none: break
-            }
+        let now = Date()
+        if PeerRules.shouldApply(state.snooze, known: Set(known.keys), ended: ended, now: now), let snooze = state.snooze {
+            known[snooze.id] = snooze.until
+            saveSnoozes()
+            onSnooze?(snooze.until, state.name)
         }
-        if action != .none { onSnooze?(action, state.name) }
+        let toEnd = PeerRules.snoozesToEnd(state.endedSnoozes, known: known, ended: ended, now: now)
+        if !toEnd.isEmpty {
+            ended.formUnion(toEnd.keys)
+            saveSnoozes()
+            for until in Set(toEnd.values) { onSnoozeEnded?(until) }
+        }
         changes += 1
     }
 
@@ -299,14 +312,23 @@ final class PeerLink: ObservableObject {
 
     private func encodedState() -> Data? {
         guard var state = currentState?() else { return nil }
+        let now = Date()
         state.snooze = ownSnooze
+        state.endedSnoozes = known.filter { now < $0.value && ended.contains($0.key) }.map(\.key)
         guard var data = try? JSONEncoder().encode(state) else { return nil }
         data.append(0x0A)
         return data
     }
 
-    private func saveOwnSnooze() {
-        if let data = try? JSONEncoder().encode(ownSnooze) { UserDefaults.standard.set(data, forKey: Key.ownSnooze) }
+    /// Saves the snoozes, dropping those that ended more than a day ago.
+    private func saveSnoozes() {
+        let cutoff = Date().addingTimeInterval(-24 * 3600)
+        known = known.filter { $0.value > cutoff }
+        ended = ended.filter { known[$0] != nil }
+        let defaults = UserDefaults.standard
+        if let data = try? JSONEncoder().encode(ownSnooze) { defaults.set(data, forKey: Key.ownSnooze) }
+        if let data = try? JSONEncoder().encode(known) { defaults.set(data, forKey: Key.known) }
+        defaults.set(Array(ended), forKey: Key.ended)
     }
 
     /// TCP with TLS, keyed by the pairing code. Both sides derive the same key from the same

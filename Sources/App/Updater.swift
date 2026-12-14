@@ -181,6 +181,19 @@ final class Updater: ObservableObject {
         ["/opt/homebrew/bin/gh", "/usr/local/bin/gh", "/usr/bin/gh"].first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
+    /// Set by `updateToNewest()`: install the build that the check finds.
+    private var installWhenFound = false
+
+    /// Checks, then installs the newest build if it's newer. For `friction://update`.
+    func updateToNewest() {
+        if let build = availableBuild {
+            install(build: build)
+            return
+        }
+        installWhenFound = true
+        check()
+    }
+
     func check() {
         if case .updating = state { return }
         if state == .checking { return }
@@ -216,11 +229,17 @@ final class Updater: ObservableObject {
                 lastChecked = Date()
                 if let newest, UpdateLogic.isNewer(newest, than: currentBuild) {
                     state = .available(build: newest)
+                    if installWhenFound {
+                        installWhenFound = false
+                        install(build: newest)
+                    }
                 } else {
                     state = .upToDate
+                    installWhenFound = false
                 }
             } catch {
                 state = .failed("Couldn't check for updates: \(error.localizedDescription)")
+                installWhenFound = false
             }
         }
     }
@@ -325,6 +344,17 @@ final class Updater: ObservableObject {
     /// Restarts into the new copy. This isn't a quit: it's logged as an update.
     private func restart(from old: String, to new: String) {
         log.add(.updated, detail: "From build \(old) to build \(new)")
+        Self.restart()
+    }
+
+    /// Restarts Friction on request, for `friction://restart`. Logged as a restart, not a quit,
+    /// because Friction is back within seconds and picks up any dimming again.
+    func restartOnRequest() {
+        log.add(.restarted, detail: "Build \(currentBuild)")
+        Self.restart()
+    }
+
+    private static func restart() {
         KeepRunning.handingOver = true
         if !KeepRunning.isAgentInstance {
             // Nothing restarts Friction when Keep Friction running is off, so open the new copy

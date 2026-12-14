@@ -40,6 +40,10 @@ targets:
         # The version, and the build stamp that bin/install and bin/release pass in.
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # friction://update and friction://restart, for scripts. See URLCommands.swift.
+        CFBundleURLTypes:
+          - CFBundleURLName: net.benbuckman.friction.commands
+            CFBundleURLSchemes: [friction]
         # Friction finds its copies on the user's other Macs with Bonjour, for sharing snoozes.
         NSBonjourServices: [_friction._tcp]
         NSLocalNetworkUsageDescription: "Friction looks for itself on your other Macs on this network, to share one escape budget and your snoozes with them. It connects only to copies set up with the same pairing code."

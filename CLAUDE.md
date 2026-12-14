@@ -12,6 +12,8 @@ Run from the repo root.
 | `bin/test` | Runs the unit tests. `bin/test --ci` signs ad hoc, as CI does. |
 | `bin/install` | Builds a release copy and installs it in `/Applications`. Refuses during a block or the hour before it, unless given `--force`. |
 | `swift bin/make-icon.swift` | Draws the app icon at every size into `Sources/Assets.xcassets`. Only needed when the design changes. |
+| `open friction://update` | Has the installed Friction check for and install the newest release, logged as an update. Use this to update a Mac, not `bin/install-from-release`. |
+| `open friction://restart` | Restarts the installed Friction, logged as a restart, not a quit. |
 | `bin/release` | Publishes a release with both copies, with and without iCloud, to the builds repo named in `Local.xcconfig`. Commit and push first. |
 
 ## Conventions

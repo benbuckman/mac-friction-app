@@ -4,12 +4,6 @@ import XCTest
 final class PeerRulesTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_000_000)
 
-    private func snooze(_ id: String = "s1", at: TimeInterval = -10, until: TimeInterval = 1790,
-                        endedAt: TimeInterval? = nil) -> PeerSnooze {
-        PeerSnooze(id: id, at: now.addingTimeInterval(at), until: now.addingTimeInterval(until),
-                   endedAt: endedAt.map { now.addingTimeInterval($0) })
-    }
-
     // Counts from other Macs
 
     func testAddsUpOtherMacsAndLeavesOutThisOne() {
@@ -26,35 +20,47 @@ final class PeerRulesTests: XCTestCase {
 
     // Another Mac's snooze
 
+    private func snooze(_ id: String = "s1", at: TimeInterval = -10, until: TimeInterval = 1790) -> PeerSnooze {
+        PeerSnooze(id: id, at: now.addingTimeInterval(at), until: now.addingTimeInterval(until))
+    }
+
     func testAppliesAFreshSnooze() {
-        XCTAssertEqual(PeerRules.action(for: snooze(), applied: [], ended: [], now: now),
-                       .apply(until: now.addingTimeInterval(1790)))
+        XCTAssertTrue(PeerRules.shouldApply(snooze(), known: [], ended: [], now: now))
     }
 
     func testAppliesASnoozeOnce() {
-        XCTAssertEqual(PeerRules.action(for: snooze(), applied: ["s1"], ended: [], now: now), .none)
+        XCTAssertFalse(PeerRules.shouldApply(snooze(), known: ["s1"], ended: [], now: now))
     }
 
     func testIgnoresASnoozeSpentWhileApart() {
-        XCTAssertEqual(PeerRules.action(for: snooze(at: -600), applied: [], ended: [], now: now), .none)
+        XCTAssertFalse(PeerRules.shouldApply(snooze(at: -600), known: [], ended: [], now: now))
     }
 
     func testIgnoresASnoozeThatHasRunOut() {
-        XCTAssertEqual(PeerRules.action(for: snooze(at: -1900, until: -100), applied: [], ended: [], now: now), .none)
+        XCTAssertFalse(PeerRules.shouldApply(snooze(at: -1900, until: -100), known: [], ended: [], now: now))
     }
 
-    func testEndsAnAppliedSnoozeOnce() {
-        let ended = snooze(endedAt: -1)
-        XCTAssertEqual(PeerRules.action(for: ended, applied: ["s1"], ended: [], now: now),
-                       .end(until: now.addingTimeInterval(1790)))
-        XCTAssertEqual(PeerRules.action(for: ended, applied: ["s1"], ended: ["s1"], now: now), .none)
+    func testNoSnoozeMeansNothingToApply() {
+        XCTAssertFalse(PeerRules.shouldApply(nil, known: [], ended: [], now: now))
     }
 
-    func testDoesNotEndASnoozeThatWasNeverApplied() {
-        XCTAssertEqual(PeerRules.action(for: snooze(endedAt: -1), applied: [], ended: [], now: now), .none)
+    // Ending a snooze early, from either Mac
+
+    func testEndsASnoozeThisMacHasOnce() {
+        let until = now.addingTimeInterval(600)
+        XCTAssertEqual(PeerRules.snoozesToEnd(["s1"], known: ["s1": until], ended: [], now: now), ["s1": until])
+        XCTAssertEqual(PeerRules.snoozesToEnd(["s1"], known: ["s1": until], ended: ["s1"], now: now), [:])
     }
 
-    func testNoSnoozeMeansNothingToDo() {
-        XCTAssertEqual(PeerRules.action(for: nil, applied: [], ended: [], now: now), .none)
+    func testIgnoresEndsOfSnoozesThisMacDoesNotHaveOrThatRanOut() {
+        XCTAssertEqual(PeerRules.snoozesToEnd(["other"], known: ["s1": now.addingTimeInterval(600)], ended: [], now: now), [:])
+        XCTAssertEqual(PeerRules.snoozesToEnd(["s1"], known: ["s1": now.addingTimeInterval(-1)], ended: [], now: now), [:])
+    }
+
+    func testMatchesASnoozeSavedInWholeSeconds() {
+        let until = now.addingTimeInterval(600.4)
+        XCTAssertTrue(PeerRules.sameSnooze(now.addingTimeInterval(600), until))
+        XCTAssertFalse(PeerRules.sameSnooze(now.addingTimeInterval(660), until))
+        XCTAssertFalse(PeerRules.sameSnooze(nil, until))
     }
 }
